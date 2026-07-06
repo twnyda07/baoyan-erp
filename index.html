@@ -165,6 +165,27 @@ td.amt.exp{color:var(--expense);}
 
 footer{text-align:center; padding:1.5rem 1rem 2.5rem; color:#8a8371; font-size:0.8rem; letter-spacing:0.15em;}
 
+/* ── 雲端同步 ── */
+.sync{
+  margin-left:auto; font-size:0.8rem; letter-spacing:0.1em;
+  padding:0.25rem 0.7rem; border-radius:99px; border:1px solid var(--sky); color:var(--sky);
+}
+.sync.ok{border-color:#7BC69A; color:#A9E3C2;}
+.sync.busy{border-color:var(--gold2); color:var(--gold2);}
+.sync.off{border-color:#E89A93; color:#F3B9B3;}
+#pwOverlay{
+  position:fixed; inset:0; background:rgba(8,29,63,0.88); z-index:100;
+  display:flex; align-items:center; justify-content:center; padding:1rem;
+}
+#pwOverlay .box{
+  background:var(--cream); border-radius:16px; padding:2rem 1.8rem; max-width:420px; width:100%;
+  border:2px solid var(--gold); text-align:center;
+}
+#pwOverlay h2{border:none; padding:0; margin:0 0 0.4rem; font-size:1.4rem;}
+#pwOverlay p{font-size:0.95rem; color:#6b6455; margin-bottom:1.2rem; line-height:1.7;}
+#pwOverlay input{width:100%; font-size:1.3rem; text-align:center; letter-spacing:0.2em; margin-bottom:1rem;}
+#pwOverlay .err{color:var(--expense); font-size:0.95rem; margin-bottom:0.8rem; min-height:1.3em;}
+
 /* ── 列印月報 ── */
 @media print{
   nav, header .sub, .noPrint, footer{display:none !important;}
@@ -182,6 +203,7 @@ footer{text-align:center; padding:1.5rem 1rem 2.5rem; color:#8a8371; font-size:0
 <header>
   <h1>寶嚴<span>會計系統</span></h1>
   <div class="sub">收支記帳・會計科目・統計分析</div>
+  <div id="syncStatus" class="sync">連線中…</div>
 </header>
 
 <nav class="noPrint">
@@ -318,7 +340,7 @@ footer{text-align:center; padding:1.5rem 1rem 2.5rem; color:#8a8371; font-size:0
 <section class="page" id="page-backup">
   <h2>備份與匯出</h2>
   <div class="backupBox">
-    <p><b>資料放在哪裡？</b>所有帳目都存在這台電腦的瀏覽器裡，不會上網、不經過任何伺服器。建議<b>每個月匯出一次 JSON 備份檔</b>收好。</p>
+    <p><b>資料放在哪裡？</b>帳本存在寶嚴的 Google 試算表「寶嚴會計系統資料庫」，全寺共用同一本帳、輸入記帳密碼即可在任何裝置記帳查帳。法師也可以直接打開試算表看帳。建議<b>每個月匯出一次 JSON 備份檔</b>收好。</p>
     <div class="btnRow">
       <button class="btn gold" id="expJsonBtn" type="button">⛃ 匯出 JSON 備份檔</button>
       <button class="btn ghost" id="impJsonBtn" type="button">⛏ 匯入 JSON 備份檔（還原）</button>
@@ -339,10 +361,84 @@ footer{text-align:center; padding:1.5rem 1rem 2.5rem; color:#8a8371; font-size:0
 
 </main>
 
-<footer>寶嚴會計系統 · 資料僅存本機 · 寶嚴工作坊</footer>
+<div id="pwOverlay" style="display:none;">
+  <div class="box">
+    <h2>寶嚴會計系統</h2>
+    <p>全寺共用同一本帳。<br>請輸入記帳密碼開始使用。</p>
+    <div class="err" id="pwErr"></div>
+    <input type="password" id="pwInput" placeholder="記帳密碼" autocomplete="off">
+    <button class="btn gold" id="pwBtn" type="button" style="width:100%;">進 入</button>
+  </div>
+</div>
+
+<footer>寶嚴會計系統 · 共用帳本存於 Google 試算表 · 寶嚴工作坊</footer>
 
 <script>
 "use strict";
+/* ════════════════ 雲端後端（Apps Script＋Google 試算表共用帳本） ════════════════ */
+const BACKEND_URL = "https://script.google.com/macros/s/AKfycbwtenTy4wKYbY7iScjLTCXbspeeTfstobROq-YSBHugJvQQ9Jx7RmStitYpIms7ottz/exec";
+const PW_KEY = "baoyan_erp_pw";
+let PW = localStorage.getItem(PW_KEY) || "";
+
+function setSync(state, msg){
+  const el = document.getElementById("syncStatus");
+  el.className = "sync " + (state==="ok"?"ok":state==="busy"?"busy":state==="off"?"off":"");
+  el.textContent = msg || (state==="ok"?"☁ 雲端已同步":state==="busy"?"☁ 同步中…":state==="off"?"⚠ 離線（顯示本機快取）":"連線中…");
+}
+async function api(action, payload){
+  const res = await fetch(BACKEND_URL, {
+    method:"POST",
+    headers:{"Content-Type":"text/plain;charset=utf-8"},
+    body: JSON.stringify(Object.assign({action, password: PW}, payload || {}))
+  });
+  return res.json();
+}
+async function push(action, payload){
+  setSync("busy");
+  try{
+    const r = await api(action, payload);
+    if(r.ok){ setSync("ok"); return true; }
+    if(r.error === "bad_password"){ logoutPw("記帳密碼已變更，請重新輸入。"); return false; }
+    setSync("off"); alert("雲端同步失敗：" + r.error); return false;
+  }catch(e){
+    setSync("off");
+    alert("雲端同步失敗（網路問題）。這筆已先存在本機畫面，請恢復網路後重新整理頁面確認。");
+    return false;
+  }
+}
+async function cloudLoad(){
+  setSync("busy");
+  try{
+    const r = await api("load");
+    if(!r.ok){
+      if(r.error === "bad_password"){ logoutPw("密碼不對，請再試一次。"); return; }
+      setSync("off"); return;
+    }
+    DB = { categories: r.categories, entries: r.entries };
+    save();
+    hidePwOverlay();
+    renderAll();
+    setSync("ok");
+  }catch(e){ setSync("off"); }
+}
+function showPwOverlay(err){
+  document.getElementById("pwOverlay").style.display = "flex";
+  document.getElementById("pwErr").textContent = err || "";
+  setTimeout(() => document.getElementById("pwInput").focus(), 100);
+}
+function hidePwOverlay(){ document.getElementById("pwOverlay").style.display = "none"; }
+function logoutPw(err){
+  PW = ""; localStorage.removeItem(PW_KEY);
+  setSync("off"); showPwOverlay(err);
+}
+function submitPw(){
+  const v = document.getElementById("pwInput").value.trim();
+  if(!v) return;
+  PW = v; localStorage.setItem(PW_KEY, v);
+  document.getElementById("pwInput").value = "";
+  cloudLoad();
+}
+
 /* ════════════════ 資料層 ════════════════ */
 const KEY = "baoyan_erp_v1";
 const DEFAULT_DATA = {
@@ -441,11 +537,16 @@ document.getElementById("saveBtn").addEventListener("click", () => {
 
   if(editingId){
     const e = DB.entries.find(e => e.id === editingId);
-    if(e){ Object.assign(e, {date, type:entryType, cat, amount, memo, who}); }
+    if(e){
+      Object.assign(e, {date, type:entryType, cat, amount, memo, who});
+      push("updateEntry", {entry: e});
+    }
     stopEditing();
   }else{
-    DB.entries.push({ id: Date.now() + "_" + Math.random().toString(36).slice(2,7),
-      date, type:entryType, cat, amount, memo, who });
+    const entry = { id: Date.now() + "_" + Math.random().toString(36).slice(2,7),
+      date, type:entryType, cat, amount, memo, who };
+    DB.entries.push(entry);
+    push("addEntry", {entry});
   }
   save();
   document.getElementById("amount").value = "";
@@ -489,6 +590,7 @@ function delEntry(id){
   if(!confirm(`確定刪除這筆？\n${e.date}　${catName(e.cat)}　${fmt(e.amount)} 元\n${e.memo||""}`)) return;
   DB.entries = DB.entries.filter(x => x.id !== id);
   if(editingId === id) stopEditing();
+  push("deleteEntry", {id});
   save(); renderAll();
 }
 
@@ -673,6 +775,7 @@ function addCat(type, inputId){
   if(DB.categories[type].some(c => c.name === name)){ alert("已有同名科目"); return; }
   DB.categories[type].push({code: nextCode(type), name});
   inp.value = "";
+  push("saveCats", {categories: DB.categories});
   save(); renderAll();
 }
 document.getElementById("addIncBtn").addEventListener("click", () => addCat("income","newIncCat"));
@@ -686,6 +789,7 @@ function renameCat(type, code){
   const name = prompt("科目新名稱：", c.name);
   if(!name || !name.trim()) return;
   c.name = name.trim();
+  push("saveCats", {categories: DB.categories});
   save(); renderAll();
 }
 function delCat(type, code){
@@ -694,6 +798,7 @@ function delCat(type, code){
   const c = DB.categories[type].find(c => c.code === code);
   if(!confirm(`確定刪除科目「${c.code} ${c.name}」？`)) return;
   DB.categories[type] = DB.categories[type].filter(c => c.code !== code);
+  push("saveCats", {categories: DB.categories});
   save(); renderAll();
 }
 
@@ -719,8 +824,9 @@ document.getElementById("impFile").addEventListener("change", ev => {
     try{
       const obj = JSON.parse(reader.result);
       if(!obj.categories || !Array.isArray(obj.entries)) throw new Error("格式不對");
-      if(!confirm(`匯入備份會「完全取代」目前資料。\n備份內有 ${obj.entries.length} 筆帳目。確定匯入？`)) return;
+      if(!confirm(`匯入備份會「完全取代」雲端共用帳本的目前資料（所有人都會看到新資料）。\n備份內有 ${obj.entries.length} 筆帳目。確定匯入？`)) return;
       DB = obj; save(); renderAll();
+      push("saveAll", {categories: DB.categories, entries: DB.entries});
       alert("匯入完成！");
     }catch(e){ alert("這個檔案不是有效的寶嚴會計備份檔。"); }
     ev.target.value = "";
@@ -736,10 +842,11 @@ document.getElementById("expCsvBtn").addEventListener("click", () => {
   download("寶嚴收支明細_" + today() + ".csv", csv, "text/csv;charset=utf-8");
 });
 document.getElementById("wipeBtn").addEventListener("click", () => {
-  if(!confirm("確定要清空全部資料？（會先自動下載一份備份）")) return;
+  if(!confirm("確定要清空「雲端共用帳本」的全部資料？所有人的畫面都會清空！（會先自動下載一份備份）")) return;
   exportJson();
   if(!confirm("備份已下載。真的要清空嗎？此動作無法復原！")) return;
   DB = JSON.parse(JSON.stringify(DEFAULT_DATA));
+  push("saveAll", {categories: DB.categories, entries: DB.entries});
   save(); renderAll();
 });
 
@@ -766,10 +873,14 @@ function renderAll(){
 }
 
 /* 啟動 */
-load();
+document.getElementById("pwBtn").addEventListener("click", submitPw);
+document.getElementById("pwInput").addEventListener("keydown", e => { if(e.key === "Enter") submitPw(); });
+load();                       // 先用本機快取畫出畫面
 document.getElementById("date").value = today();
 setType("income");
 renderAll();
+if(PW){ cloudLoad(); }        // 有密碼→抓雲端共用帳本
+else { showPwOverlay(); setSync("off", "尚未登入"); }
 </script>
 </body>
 </html>
