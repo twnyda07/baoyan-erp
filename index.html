@@ -203,7 +203,8 @@ footer{text-align:center; padding:1.5rem 1rem 2.5rem; color:#8a8371; font-size:0
 <header>
   <h1>寶嚴<span>會計系統</span></h1>
   <div class="sub">收支記帳・會計科目・統計分析</div>
-  <div id="syncStatus" class="sync">連線中…</div>
+  <div id="roleChip" class="sync" style="display:none; margin-left:auto;"></div>
+  <div id="syncStatus" class="sync" style="margin-left:0;">連線中…</div>
 </header>
 
 <nav class="noPrint">
@@ -221,6 +222,7 @@ footer{text-align:center; padding:1.5rem 1rem 2.5rem; color:#8a8371; font-size:0
   <div class="cards" id="quickCards"></div>
 
   <div id="editBanner">✎ 正在修改一筆舊資料——改好後按「儲存」，或按「取消修改」。</div>
+  <div id="viewerNotice" style="display:none;" class="hint">🔒 查帳模式：您可以檢視所有明細與統計報表，但不能記帳或修改。</div>
 
   <form class="entry" id="entryForm" onsubmit="return false;">
     <div class="row">
@@ -254,6 +256,21 @@ footer{text-align:center; padding:1.5rem 1rem 2.5rem; color:#8a8371; font-size:0
         <input type="text" id="who" placeholder="例：知客組">
       </div>
     </div>
+    <div id="assetBox" style="display:none; background:#F3F6FB; border:1.5px dashed var(--bright); border-radius:10px; padding:0.8rem 1rem; margin-bottom:1rem;">
+      <label style="display:flex; align-items:center; gap:0.6rem; font-size:1.02rem; cursor:pointer; letter-spacing:0.05em;">
+        <input type="checkbox" id="assetChk" style="width:1.3rem; height:1.3rem;">
+        這筆採購同時登錄為「寺院財產」（自動寫入財產管理系統）
+      </label>
+      <div id="assetFields" style="display:none; margin-top:0.8rem;">
+        <div class="row" style="margin-bottom:0;">
+          <div class="field"><label>財產名稱</label><input type="text" id="aName" placeholder="留空＝直接用上面的摘要"></div>
+          <div class="field small"><label>財產分類</label><select id="aCat"></select></div>
+          <div class="field small"><label>數量</label><input type="number" id="aQty" value="1" min="1" step="1"></div>
+          <div class="field"><label>存放位置（選填）</label><input type="text" id="aLoc" placeholder="例：大殿、二樓庫房"></div>
+        </div>
+      </div>
+    </div>
+
     <div class="btnRow">
       <button class="btn gold" id="saveBtn" type="button">✔ 儲 存</button>
       <button class="btn ghost" id="cancelEditBtn" type="button" style="display:none;">取消修改</button>
@@ -316,6 +333,9 @@ footer{text-align:center; padding:1.5rem 1rem 2.5rem; color:#8a8371; font-size:0
     <div class="trend" id="trend"></div>
     <div class="legend"><span class="li">收入</span><span class="le">支出</span></div>
   </div>
+
+  <h2>寺院財產總覽</h2>
+  <div class="panel" id="assetPanel">財產資料載入中…</div>
 </section>
 
 <!-- ════════ 會計科目 ════════ -->
@@ -343,7 +363,7 @@ footer{text-align:center; padding:1.5rem 1rem 2.5rem; color:#8a8371; font-size:0
     <p><b>資料放在哪裡？</b>帳本存在寶嚴的 Google 試算表「寶嚴會計系統資料庫」，全寺共用同一本帳、輸入記帳密碼即可在任何裝置記帳查帳。法師也可以直接打開試算表看帳。建議<b>每個月匯出一次 JSON 備份檔</b>收好。</p>
     <div class="btnRow">
       <button class="btn gold" id="expJsonBtn" type="button">⛃ 匯出 JSON 備份檔</button>
-      <button class="btn ghost" id="impJsonBtn" type="button">⛏ 匯入 JSON 備份檔（還原）</button>
+      <button class="btn ghost adminOnly" id="impJsonBtn" type="button">⛏ 匯入 JSON 備份檔（還原）</button>
       <input type="file" id="impFile" accept=".json" style="display:none;">
     </div>
   </div>
@@ -353,9 +373,12 @@ footer{text-align:center; padding:1.5rem 1rem 2.5rem; color:#8a8371; font-size:0
       <button class="btn" id="expCsvBtn" type="button">⊞ 匯出全部明細 CSV</button>
     </div>
   </div>
-  <div class="backupBox">
+  <div class="backupBox adminOnly">
     <p style="color:var(--expense);"><b>危險區：</b>清空全部資料（清空前會先自動下載一份備份）。</p>
     <div class="btnRow"><button class="btn danger" id="wipeBtn" type="button">✕ 清空全部資料</button></div>
+  </div>
+  <div class="backupBox">
+    <p><b>權限說明：</b>本系統分三種密碼——<b>管理密碼</b>（全部功能）、<b>記帳密碼</b>（記帳/改帳/登錄財產）、<b>查帳密碼</b>（只能檢視）。密碼由管理人在資料試算表的「設定」表中修改。</p>
   </div>
 </section>
 
@@ -364,7 +387,7 @@ footer{text-align:center; padding:1.5rem 1rem 2.5rem; color:#8a8371; font-size:0
 <div id="pwOverlay" style="display:none;">
   <div class="box">
     <h2>寶嚴會計系統</h2>
-    <p>全寺共用同一本帳。<br>請輸入記帳密碼開始使用。</p>
+    <p>全寺共用同一本帳。<br>請輸入密碼（管理／記帳／查帳皆可）。</p>
     <div class="err" id="pwErr"></div>
     <input type="password" id="pwInput" placeholder="記帳密碼" autocomplete="off">
     <button class="btn gold" id="pwBtn" type="button" style="width:100%;">進 入</button>
@@ -376,9 +399,59 @@ footer{text-align:center; padding:1.5rem 1rem 2.5rem; color:#8a8371; font-size:0
 <script>
 "use strict";
 /* ════════════════ 雲端後端（Apps Script＋Google 試算表共用帳本） ════════════════ */
-const BACKEND_URL = "https://script.google.com/macros/s/AKfycbwtenTy4wKYbY7iScjLTCXbspeeTfstobROq-YSBHugJvQQ9Jx7RmStitYpIms7ottz/exec";
+const BACKEND_URL = "https://script.google.com/macros/s/AKfycbwUbLdImMWtLqQNzb-OY0lUyQLIl1VgisR58JH_-5B9C9mxLUO5preyXp23a2JL_7v9/exec";
 const PW_KEY = "baoyan_erp_pw";
 let PW = localStorage.getItem(PW_KEY) || "";
+
+/* 財產管理系統（姊妹系統）整合 */
+const ASSET_API = "https://script.google.com/macros/s/AKfycbzbwFPLew8gGclQyD0yxALcVXsJ3AQGpEh6ZakTBT6Ciic7dM8_QGl0qxa-7qdlABO4/exec";
+const ASSET_SITE = "https://twnyda07.github.io/baoyan-assets/";
+const ASSET_CATS = ["法器","音響設備","電器","家具","寢具","廚房用品","清潔用品","文具用品","書籍經典","其他"];
+let ASSET_PW = "";   // 登入時由後端發給管理／記帳角色，用於採購入帳時同步登錄財產
+
+/* 直接寫入財產系統（登錄一筆財產） */
+async function registerAssetToSystem(asset){
+  if(!ASSET_PW) return {ok:false, error:"目前的角色沒有登錄財產的權限"};
+  try{
+    const res = await fetch(ASSET_API, {
+      method:"POST",
+      headers:{"Content-Type":"text/plain;charset=utf-8"},
+      body: JSON.stringify({action:"add", password: ASSET_PW, asset})
+    });
+    return await res.json();
+  }catch(e){ return {ok:false, error:"連不到財產系統"}; }
+}
+
+/* 權限：admin 管理｜staff 記帳｜viewer 查帳 */
+let ROLE = "";
+function canWrite(){ return ROLE === "admin" || ROLE === "staff"; }
+function isAdmin(){ return ROLE === "admin"; }
+function applyRole(){
+  const chip = document.getElementById("roleChip");
+  if(ROLE){
+    chip.style.display = "";
+    chip.textContent = ROLE === "admin" ? "👑 管理模式" : ROLE === "staff" ? "✎ 記帳模式" : "👁 查帳模式";
+  } else chip.style.display = "none";
+  document.getElementById("entryForm").style.display = canWrite() ? "" : "none";
+  document.getElementById("viewerNotice").style.display = (ROLE && !canWrite()) ? "block" : "none";
+  document.querySelectorAll(".adminOnly").forEach(el => el.style.display = isAdmin() ? "" : "none");
+  document.querySelectorAll(".addCat").forEach(el => el.style.display = isAdmin() ? "" : "none");
+}
+function renderAssetPanel(){
+  const el = document.getElementById("assetPanel");
+  fetch(ASSET_API).then(r => r.json()).then(d => {
+    const assets = (d.assets || []).filter(a => a.status !== "報廢");
+    const total = assets.reduce((s,a) => s + (Number(a.amount) || 0), 0);
+    const noPrice = assets.filter(a => !Number(a.amount)).length;
+    el.innerHTML =
+      `<div class="cards" style="margin-bottom:0.6rem;">
+        <div class="card"><div class="label">財產件數（不含報廢）</div><div class="num">${assets.length} 件</div></div>
+        <div class="card balance"><div class="label">財產總值</div><div class="num">${fmt(total)} 元</div></div>
+      </div>
+      <div class="hint" style="margin:0;">${noPrice ? "其中 " + noPrice + " 件未登記金額。" : ""}資料來自財產管理系統，
+      <a href="${ASSET_SITE}" target="_blank" style="color:var(--bright); font-weight:700;">開啟寶嚴財產管理系統 →</a></div>`;
+  }).catch(() => { el.innerHTML = '<span class="hint" style="margin:0;">⚠ 目前連不到財產管理系統。</span>'; });
+}
 
 function setSync(state, msg){
   const el = document.getElementById("syncStatus");
@@ -397,13 +470,18 @@ async function push(action, payload){
   setSync("busy");
   try{
     const r = await api(action, payload);
-    if(r.ok){ setSync("ok"); return true; }
-    if(r.error === "bad_password"){ logoutPw("記帳密碼已變更，請重新輸入。"); return false; }
-    setSync("off"); alert("雲端同步失敗：" + r.error); return false;
+    if(r.ok){ setSync("ok"); return r; }
+    if(r.error === "bad_password"){ logoutPw("密碼已變更，請重新輸入。"); return null; }
+    if(r.error === "no_permission"){
+      alert("您的權限不足，無法執行此操作。");
+      cloudLoad(); // 還原成雲端的正確資料
+      return null;
+    }
+    setSync("off"); alert("雲端同步失敗：" + r.error); return null;
   }catch(e){
     setSync("off");
     alert("雲端同步失敗（網路問題）。這筆已先存在本機畫面，請恢復網路後重新整理頁面確認。");
-    return false;
+    return null;
   }
 }
 async function cloudLoad(){
@@ -415,9 +493,13 @@ async function cloudLoad(){
       setSync("off"); return;
     }
     DB = { categories: r.categories, entries: r.entries };
+    ROLE = r.role || "admin";
+    ASSET_PW = r.assetPw || "";
     save();
     hidePwOverlay();
+    applyRole();
     renderAll();
+    renderAssetPanel();
     setSync("ok");
   }catch(e){ setSync("off"); }
 }
@@ -517,7 +599,21 @@ function setType(t){
   entryType = t;
   document.getElementById("btnInc").classList.toggle("on", t === "income");
   document.getElementById("btnExp").classList.toggle("on", t === "expense");
+  document.getElementById("assetBox").style.display = (t === "expense" && !editingId) ? "" : "none";
   fillCatSel();
+}
+document.getElementById("assetChk").addEventListener("change", function(){
+  document.getElementById("assetFields").style.display = this.checked ? "" : "none";
+  if(this.checked && !document.getElementById("aCat").options.length){
+    document.getElementById("aCat").innerHTML = ASSET_CATS.map(c => `<option>${c}</option>`).join("");
+  }
+});
+function resetAssetBox(){
+  document.getElementById("assetChk").checked = false;
+  document.getElementById("assetFields").style.display = "none";
+  document.getElementById("aName").value = "";
+  document.getElementById("aLoc").value = "";
+  document.getElementById("aQty").value = "1";
 }
 function fillCatSel(selected){
   const sel = document.getElementById("catSel");
@@ -547,6 +643,22 @@ document.getElementById("saveBtn").addEventListener("click", () => {
       date, type:entryType, cat, amount, memo, who };
     DB.entries.push(entry);
     push("addEntry", {entry});
+    if(entryType === "expense" && document.getElementById("assetChk").checked){
+      const asset = {
+        name: (document.getElementById("aName").value.trim() || memo || "未命名財產").slice(0,50),
+        category: document.getElementById("aCat").value || "其他",
+        location: document.getElementById("aLoc").value.trim(),
+        qty: Number(document.getElementById("aQty").value) || 1,
+        keeper: who,
+        amount: amount,
+        note: "會計入帳 " + date + (memo ? "｜" + memo : "")
+      };
+      registerAssetToSystem(asset).then(r => {
+        if(r.ok){ alert("已同步登錄財產：" + (r.message || asset.name)); renderAssetPanel(); }
+        else alert("⚠ 財產登錄失敗：" + (r.error || "未知錯誤") + "\n（這筆帳目已正常記錄）");
+      });
+    }
+    resetAssetBox();
   }
   save();
   document.getElementById("amount").value = "";
@@ -575,6 +687,7 @@ function stopEditing(){
   editingId = null;
   document.getElementById("editBanner").style.display = "none";
   document.getElementById("cancelEditBtn").style.display = "none";
+  document.getElementById("assetBox").style.display = entryType === "expense" ? "" : "none";
 }
 document.getElementById("cancelEditBtn").addEventListener("click", () => {
   stopEditing();
@@ -596,6 +709,7 @@ function delEntry(id){
 
 /* ════════════════ 共用：表格列 ════════════════ */
 function entryRows(list, withActions){
+  withActions = withActions && canWrite();
   const head = `<tr><th>日期</th><th>類型</th><th>科目</th><th style="text-align:right;">金額</th><th>摘要</th><th>經手人</th>${withActions?"<th></th>":""}</tr>`;
   const rows = list.map(e => `
     <tr>
@@ -758,12 +872,13 @@ function renderCats(){
     const el = document.getElementById(type === "income" ? "incCatList" : "expCatList");
     el.innerHTML = DB.categories[type].map(c => {
       const cnt = DB.entries.filter(e => e.cat === c.code).length;
+      const btns = isAdmin() ? `
+        <button class="btn ghost sm" onclick="renameCat('${type}','${c.code}')">改名</button>
+        <button class="btn danger sm" onclick="delCat('${type}','${c.code}')" ${cnt?"disabled style='opacity:0.35;cursor:not-allowed;'":""}>刪</button>` : "";
       return `<li>
         <span class="code">${c.code}</span>
         <span class="cname">${esc(c.name)}</span>
-        <span class="cnt">${cnt} 筆</span>
-        <button class="btn ghost sm" onclick="renameCat('${type}','${c.code}')">改名</button>
-        <button class="btn danger sm" onclick="delCat('${type}','${c.code}')" ${cnt?"disabled style='opacity:0.35;cursor:not-allowed;'":""}>刪</button>
+        <span class="cnt">${cnt} 筆</span>${btns}
       </li>`;
     }).join("");
   });

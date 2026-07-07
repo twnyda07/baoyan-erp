@@ -2,10 +2,21 @@
  * 寶嚴會計系統後端（Google Apps Script Web App）
  * 資料存 Google 試算表「寶嚴會計系統資料庫」：帳目＋科目＋設定 三張工作表
  * 部署：Web App、以我的身分執行、任何人皆可存取
- * 所有動作都需要記帳密碼（設定表 password，預設 baoyan2026）
+ *
+ * 三級權限（密碼都在「設定」表，可直接改）：
+ *   password        管理密碼（全部功能：含科目管理、匯入、清空）預設 baoyan2026
+ *   password_staff  記帳密碼（記帳、改帳、刪帳、登錄財產）預設 jizhang2026
+ *   password_viewer 查帳密碼（只能檢視明細與統計）預設 chazhang2026
+ *
+ * 財產整合（設定表）：
+ *   asset_url       寶嚴財產管理系統後端 exec 網址（登入時發給前端，前端直接寫入）
+ *   asset_password  財產系統管理密碼（僅發給管理／記帳角色，用於採購入帳時同步登錄財產）
  */
 
 var DEFAULT_PASSWORD = 'baoyan2026';
+var DEFAULT_STAFF_PW = 'jizhang2026';
+var DEFAULT_VIEWER_PW = 'chazhang2026';
+var DEFAULT_ASSET_URL = 'https://script.google.com/macros/s/AKfycbzbwFPLew8gGclQyD0yxALcVXsJ3AQGpEh6ZakTBT6Ciic7dM8_QGl0qxa-7qdlABO4/exec';
 var TZ = 'Asia/Taipei';
 
 var DEFAULT_CATS = {
@@ -41,12 +52,32 @@ function getSS_() {
   return ss;
 }
 
-function getPassword_(ss) {
-  var rows = ss.getSheetByName('設定').getDataRange().getValues();
-  for (var i = 0; i < rows.length; i++) {
-    if (String(rows[i][0]) === 'password') return String(rows[i][1]);
+function getSettings_(ss) {
+  var sheet = ss.getSheetByName('設定');
+  var rows = sheet.getDataRange().getValues();
+  var s = {};
+  rows.forEach(function(r){ if (r[0]) s[String(r[0])] = String(r[1]); });
+  // 補上缺少的設定列（升級舊資料庫）
+  var defaults = {
+    password: DEFAULT_PASSWORD,
+    password_staff: DEFAULT_STAFF_PW,
+    password_viewer: DEFAULT_VIEWER_PW,
+    asset_url: DEFAULT_ASSET_URL,
+    asset_password: DEFAULT_PASSWORD
+  };
+  for (var k in defaults) {
+    if (!(k in s)) { sheet.appendRow([k, defaults[k]]); s[k] = defaults[k]; }
   }
-  return DEFAULT_PASSWORD;
+  return s;
+}
+
+function roleOf_(req, s) {
+  var pw = String(req.password || '');
+  if (!pw) return null;
+  if (pw === s.password) return 'admin';
+  if (pw === s.password_staff) return 'staff';
+  if (pw === s.password_viewer) return 'viewer';
+  return null;
 }
 
 function fmtDate_(v) {
@@ -120,20 +151,25 @@ function doPost(e) {
   try {
     var req = JSON.parse(e.postData.contents);
     var ss = getSS_();
-    if (String(req.password || '') !== getPassword_(ss)) {
-      return json_({ ok: false, error: 'bad_password' });
-    }
+    var settings = getSettings_(ss);
+    var role = roleOf_(req, settings);
+    if (!role) return json_({ ok: false, error: 'bad_password' });
+    var canWrite = (role === 'admin' || role === 'staff');
     var sheet, rows, i;
     switch (req.action) {
 
       case 'load':
-        return json_({ ok: true, categories: readCats_(ss), entries: readEntries_(ss) });
+        return json_({ ok: true, role: role, categories: readCats_(ss), entries: readEntries_(ss),
+          assetUrl: settings.asset_url,
+          assetPw: canWrite ? settings.asset_password : '' });
 
       case 'addEntry':
+        if (!canWrite) return json_({ ok: false, error: 'no_permission' });
         ss.getSheetByName('帳目').appendRow(entryRow_(req.entry, readCats_(ss)));
         return json_({ ok: true });
 
       case 'updateEntry':
+        if (!canWrite) return json_({ ok: false, error: 'no_permission' });
         sheet = ss.getSheetByName('帳目');
         rows = sheet.getDataRange().getValues();
         for (i = 1; i < rows.length; i++) {
@@ -145,6 +181,7 @@ function doPost(e) {
         return json_({ ok: false, error: 'not_found' });
 
       case 'deleteEntry':
+        if (!canWrite) return json_({ ok: false, error: 'no_permission' });
         sheet = ss.getSheetByName('帳目');
         rows = sheet.getDataRange().getValues();
         for (i = 1; i < rows.length; i++) {
@@ -156,10 +193,12 @@ function doPost(e) {
         return json_({ ok: false, error: 'not_found' });
 
       case 'saveCats':
+        if (role !== 'admin') return json_({ ok: false, error: 'no_permission' });
         writeCats_(ss, req.categories);
         return json_({ ok: true });
 
-      case 'saveAll': // 匯入備份／清空：整本重寫
+      case 'saveAll': // 匯入備份／清空：整本重寫（僅管理）
+        if (role !== 'admin') return json_({ ok: false, error: 'no_permission' });
         writeCats_(ss, req.categories);
         sheet = ss.getSheetByName('帳目');
         sheet.clearContents();
