@@ -10,12 +10,13 @@
  *
  * 財產整合（設定表）：
  *   asset_url       寶嚴財產管理系統後端 exec 網址（登入時發給前端，前端直接寫入）
- *   asset_password  財產系統管理密碼（僅發給管理／記帳角色，用於採購入帳時同步登錄財產）
+ *   asset_password  財產系統「登錄密碼」（只能新增財產、不能改刪），僅發給管理／記帳角色
  */
 
 var DEFAULT_PASSWORD = 'baoyan2026';
 var DEFAULT_STAFF_PW = 'jizhang2026';
 var DEFAULT_VIEWER_PW = 'chazhang2026';
+var DEFAULT_ASSET_PW = 'denglu2026';  // 財產系統的「登錄密碼」（add-only），非其管理密碼
 var DEFAULT_ASSET_URL = 'https://script.google.com/macros/s/AKfycbzbwFPLew8gGclQyD0yxALcVXsJ3AQGpEh6ZakTBT6Ciic7dM8_QGl0qxa-7qdlABO4/exec';
 var TZ = 'Asia/Taipei';
 
@@ -63,10 +64,18 @@ function getSettings_(ss) {
     password_staff: DEFAULT_STAFF_PW,
     password_viewer: DEFAULT_VIEWER_PW,
     asset_url: DEFAULT_ASSET_URL,
-    asset_password: DEFAULT_PASSWORD
+    asset_password: DEFAULT_ASSET_PW
   };
   for (var k in defaults) {
     if (!(k in s)) { sheet.appendRow([k, defaults[k]]); s[k] = defaults[k]; }
+  }
+  // 遷移：舊版把 asset_password 設成財產管理密碼＝會洩漏管理權限，
+  // 若仍等於本系統管理密碼，改為財產系統的登錄密碼（add-only）。
+  if (s.asset_password === s.password) {
+    s.asset_password = DEFAULT_ASSET_PW;
+    for (var r = 0; r < rows.length; r++) {
+      if (String(rows[r][0]) === 'asset_password') { sheet.getRange(r + 1, 2).setValue(DEFAULT_ASSET_PW); break; }
+    }
   }
   return s;
 }
