@@ -21,7 +21,7 @@ var DEFAULT_STAFF_PW = 'jizhang2026';
 var DEFAULT_VIEWER_PW = 'chazhang2026';
 var DEFAULT_ASSET_PW = 'denglu2026';
 var DEFAULT_ASSET_URL = 'https://script.google.com/macros/s/AKfycbzbwFPLew8gGclQyD0yxALcVXsJ3AQGpEh6ZakTBT6Ciic7dM8_QGl0qxa-7qdlABO4/exec';
-var DEFAULT_BRANCHES = '總院';
+var DEFAULT_BRANCHES = '台東・寶嚴山寶嚴禪寺／樂山 ESG 創生園區,高雄・圓道禪院,台北・寶嚴善首講堂,新北・寶嚴善覺講堂,台中・寶嚴善學講堂／EPIC 禪藝實相人文空間,其他';
 var TZ = 'Asia/Taipei';
 
 var LEDGER_HEADERS = ['id','日期','分院','類型','大類','子項','金額','摘要','經手人','建立時間'];

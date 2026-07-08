@@ -218,7 +218,7 @@ footer{text-align:center; padding:1.5rem 1rem 2.5rem; color:#8a8371; font-size:0
 
 <header>
   <h1>寶嚴<span>會計系統</span></h1>
-  <div class="sub">收支記帳・分院・統計分析</div>
+  <div class="sub">收支記帳・分院／專案・統計分析</div>
   <div id="roleChip" class="sync" style="display:none; margin-left:auto;"></div>
   <div id="syncStatus" class="sync">連線中…</div>
   <button id="logoutBtn" type="button">⎋ 登出</button>
@@ -228,7 +228,7 @@ footer{text-align:center; padding:1.5rem 1rem 2.5rem; color:#8a8371; font-size:0
   <button data-page="entry" class="active">✎ 記一筆</button>
   <button data-page="ledger">🔍 收支明細・搜尋</button>
   <button data-page="stats">◫ 統計分析</button>
-  <button data-page="branch">🏛 分院・科目</button>
+  <button data-page="branch">🏛 分院／專案・科目</button>
   <button data-page="backup">⛃ 備份/匯出</button>
 </nav>
 
@@ -244,7 +244,7 @@ footer{text-align:center; padding:1.5rem 1rem 2.5rem; color:#8a8371; font-size:0
   <form class="entry" id="entryForm" onsubmit="return false;">
     <div class="row">
       <div class="field small">
-        <label>分院</label>
+        <label>分院／專案</label>
         <select id="branchSel"></select>
       </div>
       <div class="field small">
@@ -317,7 +317,7 @@ footer{text-align:center; padding:1.5rem 1rem 2.5rem; color:#8a8371; font-size:0
 <section class="page" id="page-ledger">
   <h2>收支明細・搜尋</h2>
   <div class="filters noPrint">
-    <div class="field"><label>① 分院</label><select id="fBranch"><option value="">全部分院</option></select></div>
+    <div class="field"><label>① 分院／專案</label><select id="fBranch"><option value="">全部</option></select></div>
     <div class="field"><label>② 日期（年月）</label><select id="fMonth"><option value="">全部年月</option></select></div>
     <div class="field"><label>③ 會計科目</label><select id="fCat"><option value="">全部科目</option></select></div>
     <div class="field" style="min-width:200px;"><label>④ 關鍵字</label><input type="text" id="fKw" placeholder="搜尋摘要/經手人/科目"></div>
@@ -330,7 +330,7 @@ footer{text-align:center; padding:1.5rem 1rem 2.5rem; color:#8a8371; font-size:0
 <!-- ════════ 統計分析 ════════ -->
 <section class="page" id="page-stats">
   <div class="filters noPrint">
-    <div class="field"><label>分院</label><select id="sBranch"><option value="">全部分院</option></select></div>
+    <div class="field"><label>分院／專案</label><select id="sBranch"><option value="">全部</option></select></div>
     <div class="field"><label>統計期間</label>
       <select id="sPeriod">
         <option value="thisMonth">本月</option>
@@ -358,7 +358,7 @@ footer{text-align:center; padding:1.5rem 1rem 2.5rem; color:#8a8371; font-size:0
     </div>
   </div>
 
-  <h2>各分院收支</h2>
+  <h2>各分院／專案收支</h2>
   <div class="panel"><div class="barList" id="branchBars"></div></div>
 
   <h2>近十二個月趨勢</h2>
@@ -373,11 +373,11 @@ footer{text-align:center; padding:1.5rem 1rem 2.5rem; color:#8a8371; font-size:0
 
 <!-- ════════ 分院・科目 ════════ -->
 <section class="page" id="page-branch">
-  <h2>分院管理</h2>
-  <p class="hint">各分院分開記帳、分開統計、可分開搜尋。已有帳目的分院不能刪除（先把那些帳改到別的分院）。</p>
+  <h2>分院／專案管理</h2>
+  <p class="hint">每筆帳可歸到一個「分院」或「專案」，分開記帳、分開統計、分開搜尋。可自由新增——分院（例：台北善首講堂）或專案（例：建寺工程、供僧專案、法會專款），也可用「其他」歸類雜項。已有帳目的項目不能刪除（先把那些帳改到別的項目）。</p>
   <div class="panel">
     <ul class="catList" id="branchList"></ul>
-    <div class="addCat adminOnly"><input type="text" id="newBranch" placeholder="新分院名稱（例：台北精舍）"><button class="btn sm" id="addBranchBtn" type="button">＋ 新增分院</button></div>
+    <div class="addCat adminOnly"><input type="text" id="newBranch" placeholder="新分院或專案名稱（例：建寺工程專案）"><button class="btn sm" id="addBranchBtn" type="button">＋ 新增分院／專案</button></div>
   </div>
 
   <h2>會計科目一覽</h2>
@@ -526,7 +526,7 @@ async function cloudLoad(){
       if(r.error === "bad_password"){ logoutPw("密碼不對，請再試一次。"); return; }
       setSync("off"); return;
     }
-    DB = { branches: (r.branches && r.branches.length ? r.branches : ["總院"]), entries: r.entries || [] };
+    DB = { branches: (r.branches && r.branches.length ? r.branches : JSON.parse(JSON.stringify(DEFAULT_DATA.branches))), entries: r.entries || [] };
     ROLE = r.role || "admin";
     ASSET_PW = r.assetPw || "";
     save();
@@ -563,7 +563,14 @@ document.getElementById("logoutBtn").addEventListener("click", () => {
 
 /* ════════════════ 資料層 ════════════════ */
 const KEY = "baoyan_erp_v2";
-const DEFAULT_DATA = { branches: ["總院"], entries: [] };
+const DEFAULT_DATA = { branches: [
+  "台東・寶嚴山寶嚴禪寺／樂山 ESG 創生園區",
+  "高雄・圓道禪院",
+  "台北・寶嚴善首講堂",
+  "新北・寶嚴善覺講堂",
+  "台中・寶嚴善學講堂／EPIC 禪藝實相人文空間",
+  "其他"
+], entries: [] };
 // entry: {id, date:"YYYY-MM-DD", branch, type:"income"|"expense", catMain, catSub, amount, memo, who}
 
 let DB;
@@ -572,7 +579,7 @@ function load(){
     const raw = localStorage.getItem(KEY);
     DB = raw ? JSON.parse(raw) : JSON.parse(JSON.stringify(DEFAULT_DATA));
   }catch(e){ DB = JSON.parse(JSON.stringify(DEFAULT_DATA)); }
-  if(!DB.branches || !DB.branches.length) DB.branches = ["總院"];
+  if(!DB.branches || !DB.branches.length) DB.branches = JSON.parse(JSON.stringify(DEFAULT_DATA.branches));
   if(!DB.entries) DB.entries = [];
 }
 function save(){ localStorage.setItem(KEY, JSON.stringify(DB)); }
@@ -605,7 +612,7 @@ function fillBranchSelects(){
   sel.innerHTML = opts;
   if(cur && DB.branches.includes(cur)) sel.value = cur;
   // 篩選用（含「全部」）
-  const filterOpts = `<option value="">全部分院</option>` + opts;
+  const filterOpts = `<option value="">全部分院／專案</option>` + opts;
   ["fBranch","sBranch"].forEach(id => {
     const s = document.getElementById(id);
     const v = s.value;
@@ -869,7 +876,7 @@ function statPeriod(){
 function renderStats(){
   const {label, test} = statPeriod();
   const bv = document.getElementById("sBranch").value;
-  const branchLabel = bv ? "　·　" + bv : "　·　全部分院";
+  const branchLabel = bv ? "　·　" + bv : "　·　全部分院／專案";
   document.getElementById("statsTitle").textContent = "統計報表　—　" + label + branchLabel;
   const list = DB.entries.filter(e => test(e) && (!bv || e.branch === bv));
   const inc = list.filter(e=>e.type==="income").reduce((s,e)=>s+e.amount,0);
@@ -1039,7 +1046,7 @@ document.getElementById("impFile").addEventListener("change", ev => {
       const obj = JSON.parse(reader.result);
       if(!Array.isArray(obj.entries)) throw new Error("格式不對");
       if(!confirm(`匯入備份會「完全取代」雲端共用帳本的目前資料（所有人都會看到新資料）。\n備份內有 ${obj.entries.length} 筆帳目。確定匯入？`)) return;
-      DB = { branches: (obj.branches && obj.branches.length ? obj.branches : ["總院"]), entries: obj.entries };
+      DB = { branches: (obj.branches && obj.branches.length ? obj.branches : JSON.parse(JSON.stringify(DEFAULT_DATA.branches))), entries: obj.entries };
       save(); renderAll();
       push("saveAll", {branches: DB.branches, entries: DB.entries});
       alert("匯入完成！");
