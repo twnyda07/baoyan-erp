@@ -22,7 +22,7 @@ body{
 header{
   background:linear-gradient(135deg,var(--deep),var(--main));
   color:var(--cream); padding:0.9rem 1.2rem;
-  display:flex; align-items:baseline; gap:1rem; flex-wrap:wrap;
+  display:flex; align-items:center; gap:1rem; flex-wrap:wrap;
 }
 header h1{font-size:1.5rem; letter-spacing:0.15em;}
 header h1 span{color:var(--gold2);}
@@ -72,6 +72,7 @@ input,select,textarea{
   border:1.5px solid var(--line); border-radius:8px; background:#FFFDF8; color:var(--deep);
 }
 input:focus,select:focus,textarea:focus{outline:2px solid var(--bright); border-color:var(--bright);}
+select:disabled{background:#EEE9DC; color:#9a927f;}
 input#amount{font-size:1.5rem; font-weight:700; text-align:right; font-variant-numeric:tabular-nums;}
 .typeToggle{display:flex; gap:0.6rem;}
 .typeToggle button{
@@ -91,6 +92,12 @@ input#amount{font-size:1.5rem; font-weight:700; text-align:right; font-variant-n
 .btn.danger{background:#fff; color:var(--expense); border:1.5px solid var(--expense);}
 .btn.sm{font-size:0.85rem; padding:0.35rem 0.8rem; letter-spacing:0.08em;}
 .btnRow{display:flex; gap:0.8rem; flex-wrap:wrap; align-items:center;}
+#logoutBtn{
+  font-family:inherit; font-size:0.8rem; letter-spacing:0.1em; cursor:pointer;
+  background:rgba(255,255,255,0.08); color:var(--gold2); border:1px solid var(--gold);
+  padding:0.25rem 0.9rem; border-radius:99px; display:none;
+}
+#logoutBtn:hover{background:rgba(255,255,255,0.18);}
 #editBanner{
   display:none; background:#FFF6DF; border:1.5px solid var(--gold);
   border-radius:10px; padding:0.6rem 1rem; margin-bottom:1rem; font-size:0.95rem;
@@ -113,6 +120,7 @@ td.amt.exp{color:var(--expense);}
 }
 .tag.inc{background:var(--income-bg); color:var(--income);}
 .tag.exp{background:var(--expense-bg); color:var(--expense);}
+.branchTag{display:inline-block; font-size:0.8rem; padding:0.1rem 0.5rem; border-radius:6px; background:#EAF0FB; color:var(--main); white-space:nowrap;}
 .filters{display:flex; flex-wrap:wrap; gap:0.7rem; margin-bottom:0.9rem; align-items:flex-end;}
 .filters .field{min-width:130px; flex:0 1 auto;}
 .sumLine{margin:0.7rem 0 1rem; font-size:1.05rem; letter-spacing:0.05em;}
@@ -147,17 +155,25 @@ td.amt.exp{color:var(--expense);}
 .legend span::before{content:""; display:inline-block; width:0.9em; height:0.9em; border-radius:3px; margin-right:0.35em; vertical-align:-0.1em;}
 .legend .li::before{background:var(--income);} .legend .le::before{background:var(--expense);}
 
-/* ── 科目管理 ── */
+/* ── 清單管理 ── */
 .catList{list-style:none;}
 .catList li{
   display:flex; align-items:center; gap:0.7rem; padding:0.5rem 0.2rem;
   border-bottom:1px dashed var(--line); font-size:1.02rem;
 }
-.catList .code{font-variant-numeric:tabular-nums; color:var(--bright); font-weight:700; width:3.2rem;}
 .catList .cname{flex:1;}
 .catList .cnt{font-size:0.8rem; color:#8a8371; white-space:nowrap;}
 .addCat{display:flex; gap:0.6rem; margin-top:0.9rem;}
 .addCat input{flex:1;}
+
+/* ── 科目一覽 ── */
+.catRef{display:grid; grid-template-columns:1fr 1fr; gap:1rem;}
+@media(max-width:720px){.catRef{grid-template-columns:1fr;}}
+.catRef .grp{background:var(--card); border:1px solid var(--line); border-radius:12px; padding:0.9rem 1.1rem;}
+.catRef .grp h4{font-size:1.05rem; color:var(--main); letter-spacing:0.1em; margin-bottom:0.5rem;}
+.catRef .mainItem{margin:0.35rem 0; line-height:1.6;}
+.catRef .mainItem b{color:var(--deep);}
+.catRef .subs{color:#6b6455; font-size:0.9rem;}
 
 /* ── 備份 ── */
 .backupBox{background:var(--card); border:1px solid var(--line); border-radius:12px; padding:1.2rem; margin-bottom:1rem;}
@@ -167,7 +183,7 @@ footer{text-align:center; padding:1.5rem 1rem 2.5rem; color:#8a8371; font-size:0
 
 /* ── 雲端同步 ── */
 .sync{
-  margin-left:auto; font-size:0.8rem; letter-spacing:0.1em;
+  font-size:0.8rem; letter-spacing:0.1em;
   padding:0.25rem 0.7rem; border-radius:99px; border:1px solid var(--sky); color:var(--sky);
 }
 .sync.ok{border-color:#7BC69A; color:#A9E3C2;}
@@ -188,7 +204,7 @@ footer{text-align:center; padding:1.5rem 1rem 2.5rem; color:#8a8371; font-size:0
 
 /* ── 列印月報 ── */
 @media print{
-  nav, header .sub, .noPrint, footer{display:none !important;}
+  nav, header .sub, #logoutBtn, .noPrint, footer{display:none !important;}
   body{background:#fff;}
   header{background:none; color:var(--deep); padding:0 0 0.5rem;}
   section.page{display:none !important;}
@@ -202,16 +218,17 @@ footer{text-align:center; padding:1.5rem 1rem 2.5rem; color:#8a8371; font-size:0
 
 <header>
   <h1>寶嚴<span>會計系統</span></h1>
-  <div class="sub">收支記帳・會計科目・統計分析</div>
+  <div class="sub">收支記帳・分院・統計分析</div>
   <div id="roleChip" class="sync" style="display:none; margin-left:auto;"></div>
-  <div id="syncStatus" class="sync" style="margin-left:0;">連線中…</div>
+  <div id="syncStatus" class="sync">連線中…</div>
+  <button id="logoutBtn" type="button">⎋ 登出</button>
 </header>
 
 <nav class="noPrint">
   <button data-page="entry" class="active">✎ 記一筆</button>
-  <button data-page="ledger">☰ 收支明細</button>
+  <button data-page="ledger">🔍 收支明細・搜尋</button>
   <button data-page="stats">◫ 統計分析</button>
-  <button data-page="cats">⊞ 會計科目</button>
+  <button data-page="branch">🏛 分院・科目</button>
   <button data-page="backup">⛃ 備份/匯出</button>
 </nav>
 
@@ -227,6 +244,10 @@ footer{text-align:center; padding:1.5rem 1rem 2.5rem; color:#8a8371; font-size:0
   <form class="entry" id="entryForm" onsubmit="return false;">
     <div class="row">
       <div class="field small">
+        <label>分院</label>
+        <select id="branchSel"></select>
+      </div>
+      <div class="field small">
         <label>日期</label>
         <input type="date" id="date">
       </div>
@@ -237,13 +258,23 @@ footer{text-align:center; padding:1.5rem 1rem 2.5rem; color:#8a8371; font-size:0
           <button type="button" class="exp" id="btnExp">支 出</button>
         </div>
       </div>
-      <div class="field">
-        <label>會計科目</label>
-        <select id="catSel"></select>
-      </div>
       <div class="field small">
         <label>金額（元）</label>
         <input type="number" id="amount" min="0" step="1" placeholder="0" inputmode="numeric">
+      </div>
+    </div>
+    <div class="row">
+      <div class="field" id="incCatWrap">
+        <label>會計科目（收入）</label>
+        <select id="catSel"></select>
+      </div>
+      <div class="field" id="expMainWrap" style="display:none;">
+        <label>會計科目・大類</label>
+        <select id="expMain"></select>
+      </div>
+      <div class="field" id="expSubWrap" style="display:none;">
+        <label>細項（子科目）</label>
+        <select id="expSub"></select>
       </div>
     </div>
     <div class="row">
@@ -282,16 +313,14 @@ footer{text-align:center; padding:1.5rem 1rem 2.5rem; color:#8a8371; font-size:0
   <div class="tableWrap"><table id="recentTable"></table></div>
 </section>
 
-<!-- ════════ 收支明細 ════════ -->
+<!-- ════════ 收支明細・搜尋 ════════ -->
 <section class="page" id="page-ledger">
-  <h2>收支明細</h2>
+  <h2>收支明細・搜尋</h2>
   <div class="filters noPrint">
-    <div class="field"><label>年月</label><select id="fMonth"></select></div>
-    <div class="field"><label>類型</label>
-      <select id="fType"><option value="">全部</option><option value="income">收入</option><option value="expense">支出</option></select>
-    </div>
-    <div class="field"><label>科目</label><select id="fCat"><option value="">全部</option></select></div>
-    <div class="field" style="min-width:200px;"><label>關鍵字</label><input type="text" id="fKw" placeholder="搜尋摘要/經手人"></div>
+    <div class="field"><label>① 分院</label><select id="fBranch"><option value="">全部分院</option></select></div>
+    <div class="field"><label>② 日期（年月）</label><select id="fMonth"><option value="">全部年月</option></select></div>
+    <div class="field"><label>③ 會計科目</label><select id="fCat"><option value="">全部科目</option></select></div>
+    <div class="field" style="min-width:200px;"><label>④ 關鍵字</label><input type="text" id="fKw" placeholder="搜尋摘要/經手人/科目"></div>
     <button class="btn ghost sm" id="fClear" type="button">清除條件</button>
   </div>
   <div class="sumLine" id="ledgerSum"></div>
@@ -301,6 +330,7 @@ footer{text-align:center; padding:1.5rem 1rem 2.5rem; color:#8a8371; font-size:0
 <!-- ════════ 統計分析 ════════ -->
 <section class="page" id="page-stats">
   <div class="filters noPrint">
+    <div class="field"><label>分院</label><select id="sBranch"><option value="">全部分院</option></select></div>
     <div class="field"><label>統計期間</label>
       <select id="sPeriod">
         <option value="thisMonth">本月</option>
@@ -323,10 +353,13 @@ footer{text-align:center; padding:1.5rem 1rem 2.5rem; color:#8a8371; font-size:0
       <div class="barList" id="incBars"></div>
     </div>
     <div class="panel">
-      <h3 class="exp">支出・科目別</h3>
+      <h3 class="exp">支出・科目別（大類）</h3>
       <div class="barList" id="expBars"></div>
     </div>
   </div>
+
+  <h2>各分院收支</h2>
+  <div class="panel"><div class="barList" id="branchBars"></div></div>
 
   <h2>近十二個月趨勢</h2>
   <div class="panel">
@@ -338,29 +371,25 @@ footer{text-align:center; padding:1.5rem 1rem 2.5rem; color:#8a8371; font-size:0
   <div class="panel" id="assetPanel">財產資料載入中…</div>
 </section>
 
-<!-- ════════ 會計科目 ════════ -->
-<section class="page" id="page-cats">
-  <h2>會計科目</h2>
-  <p class="hint">科目可自行增加、改名。已有帳目的科目不能刪除（先把那些帳改到別的科目）。代號自動編：收入 4 開頭、支出 5 開頭。</p>
-  <div class="twoCol">
-    <div class="panel">
-      <h3 class="inc">收入科目</h3>
-      <ul class="catList" id="incCatList"></ul>
-      <div class="addCat"><input type="text" id="newIncCat" placeholder="新收入科目名稱"><button class="btn sm" id="addIncBtn" type="button">＋ 新增</button></div>
-    </div>
-    <div class="panel">
-      <h3 class="exp">支出科目</h3>
-      <ul class="catList" id="expCatList"></ul>
-      <div class="addCat"><input type="text" id="newExpCat" placeholder="新支出科目名稱"><button class="btn sm" id="addExpBtn" type="button">＋ 新增</button></div>
-    </div>
+<!-- ════════ 分院・科目 ════════ -->
+<section class="page" id="page-branch">
+  <h2>分院管理</h2>
+  <p class="hint">各分院分開記帳、分開統計、可分開搜尋。已有帳目的分院不能刪除（先把那些帳改到別的分院）。</p>
+  <div class="panel">
+    <ul class="catList" id="branchList"></ul>
+    <div class="addCat adminOnly"><input type="text" id="newBranch" placeholder="新分院名稱（例：台北精舍）"><button class="btn sm" id="addBranchBtn" type="button">＋ 新增分院</button></div>
   </div>
+
+  <h2>會計科目一覽</h2>
+  <p class="hint">記帳時「收入／支出」的科目下拉選單即依下列分類。收入為單層；支出分「財產類別」與「費用類」兩大群，各含大類與細項。如需增減科目，再告訴我即可調整。</p>
+  <div class="catRef" id="catRef"></div>
 </section>
 
 <!-- ════════ 備份 ════════ -->
 <section class="page" id="page-backup">
   <h2>備份與匯出</h2>
   <div class="backupBox">
-    <p><b>資料放在哪裡？</b>帳本存在寶嚴的 Google 試算表「寶嚴會計系統資料庫」，全寺共用同一本帳、輸入記帳密碼即可在任何裝置記帳查帳。法師也可以直接打開試算表看帳。建議<b>每個月匯出一次 JSON 備份檔</b>收好。</p>
+    <p><b>資料放在哪裡？</b>帳本存在寶嚴的 Google 試算表「寶嚴會計系統資料庫」，全寺共用同一本帳、輸入密碼即可在任何裝置記帳查帳。法師也可以直接打開試算表看帳。建議<b>每個月匯出一次 JSON 備份檔</b>收好。</p>
     <div class="btnRow">
       <button class="btn gold" id="expJsonBtn" type="button">⛃ 匯出 JSON 備份檔</button>
       <button class="btn ghost adminOnly" id="impJsonBtn" type="button">⛏ 匯入 JSON 備份檔（還原）</button>
@@ -368,17 +397,17 @@ footer{text-align:center; padding:1.5rem 1rem 2.5rem; color:#8a8371; font-size:0
     </div>
   </div>
   <div class="backupBox">
-    <p><b>給 Excel 用：</b>匯出 CSV 檔，可直接用 Excel / Numbers 打開做進一步處理。</p>
+    <p><b>給 Excel 用：</b>匯出 CSV 檔（含分院、大類、子項），可直接用 Excel / Numbers 打開做進一步處理。</p>
     <div class="btnRow">
       <button class="btn" id="expCsvBtn" type="button">⊞ 匯出全部明細 CSV</button>
     </div>
   </div>
   <div class="backupBox adminOnly">
-    <p style="color:var(--expense);"><b>危險區：</b>清空全部資料（清空前會先自動下載一份備份）。</p>
-    <div class="btnRow"><button class="btn danger" id="wipeBtn" type="button">✕ 清空全部資料</button></div>
+    <p style="color:var(--expense);"><b>危險區：</b>清空全部帳目（分院設定保留；清空前會先自動下載一份備份）。</p>
+    <div class="btnRow"><button class="btn danger" id="wipeBtn" type="button">✕ 清空全部帳目</button></div>
   </div>
   <div class="backupBox">
-    <p><b>權限說明：</b>本系統分三種密碼——<b>管理密碼</b>（全部功能）、<b>記帳密碼</b>（記帳/改帳/登錄財產）、<b>查帳密碼</b>（只能檢視）。密碼由管理人在資料試算表的「設定」表中修改。</p>
+    <p><b>權限說明：</b>本系統分三種密碼——<b>管理密碼</b>（全部功能，含分院管理、匯入、清空）、<b>記帳密碼</b>（記帳/改帳/登錄財產）、<b>查帳密碼</b>（只能檢視）。密碼由管理人在資料試算表的「設定」表中修改。右上角可隨時「登出」。</p>
   </div>
 </section>
 
@@ -389,7 +418,7 @@ footer{text-align:center; padding:1.5rem 1rem 2.5rem; color:#8a8371; font-size:0
     <h2>寶嚴會計系統</h2>
     <p>全寺共用同一本帳。<br>請輸入密碼（管理／記帳／查帳皆可）。</p>
     <div class="err" id="pwErr"></div>
-    <input type="password" id="pwInput" placeholder="記帳密碼" autocomplete="off">
+    <input type="password" id="pwInput" placeholder="請輸入密碼" autocomplete="off">
     <button class="btn gold" id="pwBtn" type="button" style="width:100%;">進 入</button>
   </div>
 </div>
@@ -398,31 +427,54 @@ footer{text-align:center; padding:1.5rem 1rem 2.5rem; color:#8a8371; font-size:0
 
 <script>
 "use strict";
-/* ════════════════ 雲端後端（Apps Script＋Google 試算表共用帳本） ════════════════ */
+/* ════════════════ 雲端後端 ════════════════ */
 const BACKEND_URL = "https://script.google.com/macros/s/AKfycbwUbLdImMWtLqQNzb-OY0lUyQLIl1VgisR58JH_-5B9C9mxLUO5preyXp23a2JL_7v9/exec";
 const PW_KEY = "baoyan_erp_pw";
 let PW = localStorage.getItem(PW_KEY) || "";
 
-/* 財產管理系統（姊妹系統）整合 */
+/* 財產管理系統整合 */
 const ASSET_API = "https://script.google.com/macros/s/AKfycbzbwFPLew8gGclQyD0yxALcVXsJ3AQGpEh6ZakTBT6Ciic7dM8_QGl0qxa-7qdlABO4/exec";
 const ASSET_SITE = "https://twnyda07.github.io/baoyan-assets/";
 const ASSET_CATS = ["法器","音響設備","電器","家具","寢具","廚房用品","清潔用品","文具用品","書籍經典","其他"];
-let ASSET_PW = "";   // 登入時由後端發給管理／記帳角色，用於採購入帳時同步登錄財產
+let ASSET_PW = "";
 
-/* 直接寫入財產系統（登錄一筆財產） */
-async function registerAssetToSystem(asset){
-  if(!ASSET_PW) return {ok:false, error:"目前的角色沒有登錄財產的權限"};
-  try{
-    const res = await fetch(ASSET_API, {
-      method:"POST",
-      headers:{"Content-Type":"text/plain;charset=utf-8"},
-      body: JSON.stringify({action:"add", password: ASSET_PW, asset})
-    });
-    return await res.json();
-  }catch(e){ return {ok:false, error:"連不到財產系統"}; }
+/* ════════════════ 會計科目（固定結構） ════════════════ */
+const INCOME_CATS = ["功德金・隨喜供養","法會收入","香油錢","課程研修收入","義賣結緣","建寺捐款","利息收入","其他收入"];
+const EXPENSE_TREE = {
+  "財產類別": {
+    "土地及土地改良物": [],
+    "房屋及建築": ["房舍","圖書館","停車場","宿舍","其他"],
+    "什項設備": ["辦公事務設備","家具設備","圖書設備","其他"],
+    "交通及運輸設備": ["車輛","電話通信設備","廣播音響設備","其他"]
+  },
+  "費用類": {
+    "人事費用": ["薪資支出","勞健保費","勞退金","加班費","獎金","其他"],
+    "稅捐": ["所得稅","牌照稅","安全養護管理費","其他"],
+    "差旅及交通費": ["旅費","交通費","膳費","雜費"],
+    "日常消耗用品": ["清潔用品","藥品費","其他"],
+    "辦公文具用品": ["文具類","電腦週邊耗材","其他"],
+    "水電瓦斯": ["水費","電費","瓦斯費"],
+    "郵電費": [],
+    "鐘點費": [],
+    "出席費": [],
+    "勞務費": [],
+    "利息費用": [],
+    "保險費": []
+  }
+};
+function expenseMains(){
+  const out = [];
+  for(const g in EXPENSE_TREE) for(const m in EXPENSE_TREE[g]) out.push(m);
+  return out;
 }
+function allMains(){ return [...INCOME_CATS, ...expenseMains()]; }
+function subsOf(main){
+  for(const g in EXPENSE_TREE) if(Object.prototype.hasOwnProperty.call(EXPENSE_TREE[g], main)) return EXPENSE_TREE[g][main];
+  return [];
+}
+function catLabel(e){ return (e.catMain||"") + (e.catSub ? " – " + e.catSub : ""); }
 
-/* 權限：admin 管理｜staff 記帳｜viewer 查帳 */
+/* ════════════════ 權限 ════════════════ */
 let ROLE = "";
 function canWrite(){ return ROLE === "admin" || ROLE === "staff"; }
 function isAdmin(){ return ROLE === "admin"; }
@@ -431,28 +483,14 @@ function applyRole(){
   if(ROLE){
     chip.style.display = "";
     chip.textContent = ROLE === "admin" ? "👑 管理模式" : ROLE === "staff" ? "✎ 記帳模式" : "👁 查帳模式";
-  } else chip.style.display = "none";
+    document.getElementById("logoutBtn").style.display = "inline-block";
+  } else { chip.style.display = "none"; document.getElementById("logoutBtn").style.display = "none"; }
   document.getElementById("entryForm").style.display = canWrite() ? "" : "none";
   document.getElementById("viewerNotice").style.display = (ROLE && !canWrite()) ? "block" : "none";
   document.querySelectorAll(".adminOnly").forEach(el => el.style.display = isAdmin() ? "" : "none");
-  document.querySelectorAll(".addCat").forEach(el => el.style.display = isAdmin() ? "" : "none");
-}
-function renderAssetPanel(){
-  const el = document.getElementById("assetPanel");
-  fetch(ASSET_API).then(r => r.json()).then(d => {
-    const assets = (d.assets || []).filter(a => a.status !== "報廢");
-    const total = assets.reduce((s,a) => s + (Number(a.amount) || 0), 0);
-    const noPrice = assets.filter(a => !Number(a.amount)).length;
-    el.innerHTML =
-      `<div class="cards" style="margin-bottom:0.6rem;">
-        <div class="card"><div class="label">財產件數（不含報廢）</div><div class="num">${assets.length} 件</div></div>
-        <div class="card balance"><div class="label">財產總值</div><div class="num">${fmt(total)} 元</div></div>
-      </div>
-      <div class="hint" style="margin:0;">${noPrice ? "其中 " + noPrice + " 件未登記金額。" : ""}資料來自財產管理系統，
-      <a href="${ASSET_SITE}" target="_blank" style="color:var(--bright); font-weight:700;">開啟寶嚴財產管理系統 →</a></div>`;
-  }).catch(() => { el.innerHTML = '<span class="hint" style="margin:0;">⚠ 目前連不到財產管理系統。</span>'; });
 }
 
+/* ════════════════ 同步/連線 ════════════════ */
 function setSync(state, msg){
   const el = document.getElementById("syncStatus");
   el.className = "sync " + (state==="ok"?"ok":state==="busy"?"busy":state==="off"?"off":"");
@@ -472,11 +510,7 @@ async function push(action, payload){
     const r = await api(action, payload);
     if(r.ok){ setSync("ok"); return r; }
     if(r.error === "bad_password"){ logoutPw("密碼已變更，請重新輸入。"); return null; }
-    if(r.error === "no_permission"){
-      alert("您的權限不足，無法執行此操作。");
-      cloudLoad(); // 還原成雲端的正確資料
-      return null;
-    }
+    if(r.error === "no_permission"){ alert("您的權限不足，無法執行此操作。"); cloudLoad(); return null; }
     setSync("off"); alert("雲端同步失敗：" + r.error); return null;
   }catch(e){
     setSync("off");
@@ -492,7 +526,7 @@ async function cloudLoad(){
       if(r.error === "bad_password"){ logoutPw("密碼不對，請再試一次。"); return; }
       setSync("off"); return;
     }
-    DB = { categories: r.categories, entries: r.entries };
+    DB = { branches: (r.branches && r.branches.length ? r.branches : ["總院"]), entries: r.entries || [] };
     ROLE = r.role || "admin";
     ASSET_PW = r.assetPw || "";
     save();
@@ -510,8 +544,11 @@ function showPwOverlay(err){
 }
 function hidePwOverlay(){ document.getElementById("pwOverlay").style.display = "none"; }
 function logoutPw(err){
-  PW = ""; localStorage.removeItem(PW_KEY);
-  setSync("off"); showPwOverlay(err);
+  PW = ""; ROLE = ""; ASSET_PW = "";
+  localStorage.removeItem(PW_KEY);
+  applyRole();
+  setSync("off", "已登出");
+  showPwOverlay(err);
 }
 function submitPw(){
   const v = document.getElementById("pwInput").value.trim();
@@ -520,38 +557,14 @@ function submitPw(){
   document.getElementById("pwInput").value = "";
   cloudLoad();
 }
+document.getElementById("logoutBtn").addEventListener("click", () => {
+  if(confirm("確定要登出嗎？")) logoutPw();
+});
 
 /* ════════════════ 資料層 ════════════════ */
-const KEY = "baoyan_erp_v1";
-const DEFAULT_DATA = {
-  categories: {
-    income: [
-      {code:"401", name:"功德金・隨喜供養"},
-      {code:"402", name:"法會收入"},
-      {code:"403", name:"香油錢"},
-      {code:"404", name:"課程研修收入"},
-      {code:"405", name:"義賣結緣"},
-      {code:"406", name:"建寺捐款"},
-      {code:"407", name:"利息收入"},
-      {code:"499", name:"其他收入"}
-    ],
-    expense: [
-      {code:"501", name:"人事費用"},
-      {code:"502", name:"水電瓦斯"},
-      {code:"503", name:"場地租金"},
-      {code:"504", name:"工程營建"},
-      {code:"505", name:"物資採購"},
-      {code:"506", name:"齋膳食材"},
-      {code:"507", name:"印刷文宣"},
-      {code:"508", name:"交通運輸"},
-      {code:"509", name:"法會支出"},
-      {code:"510", name:"設備維護"},
-      {code:"511", name:"郵電通訊"},
-      {code:"599", name:"雜項支出"}
-    ]
-  },
-  entries: [] // {id, date:"YYYY-MM-DD", type:"income"|"expense", cat:"401", amount:1000, memo:"", who:""}
-};
+const KEY = "baoyan_erp_v2";
+const DEFAULT_DATA = { branches: ["總院"], entries: [] };
+// entry: {id, date:"YYYY-MM-DD", branch, type:"income"|"expense", catMain, catSub, amount, memo, who}
 
 let DB;
 function load(){
@@ -559,16 +572,11 @@ function load(){
     const raw = localStorage.getItem(KEY);
     DB = raw ? JSON.parse(raw) : JSON.parse(JSON.stringify(DEFAULT_DATA));
   }catch(e){ DB = JSON.parse(JSON.stringify(DEFAULT_DATA)); }
-  if(!DB.categories) DB.categories = JSON.parse(JSON.stringify(DEFAULT_DATA.categories));
+  if(!DB.branches || !DB.branches.length) DB.branches = ["總院"];
   if(!DB.entries) DB.entries = [];
 }
 function save(){ localStorage.setItem(KEY, JSON.stringify(DB)); }
 
-function catName(code){
-  const all = [...DB.categories.income, ...DB.categories.expense];
-  const c = all.find(c => c.code === code);
-  return c ? c.name : "（已刪科目 " + code + "）";
-}
 function fmt(n){ return Math.round(n).toLocaleString("zh-Hant-TW"); }
 function esc(s){ return String(s??"").replace(/[&<>"]/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[m])); }
 function today(){
@@ -589,6 +597,23 @@ document.querySelectorAll("nav button").forEach(b => {
   });
 });
 
+/* ════════════════ 分院下拉 ════════════════ */
+function fillBranchSelects(){
+  const opts = DB.branches.map(b => `<option value="${esc(b)}">${esc(b)}</option>`).join("");
+  const sel = document.getElementById("branchSel");
+  const cur = sel.value;
+  sel.innerHTML = opts;
+  if(cur && DB.branches.includes(cur)) sel.value = cur;
+  // 篩選用（含「全部」）
+  const filterOpts = `<option value="">全部分院</option>` + opts;
+  ["fBranch","sBranch"].forEach(id => {
+    const s = document.getElementById(id);
+    const v = s.value;
+    s.innerHTML = filterOpts;
+    if(v && DB.branches.includes(v)) s.value = v;
+  });
+}
+
 /* ════════════════ 記一筆 ════════════════ */
 let entryType = "income";
 let editingId = null;
@@ -599,9 +624,34 @@ function setType(t){
   entryType = t;
   document.getElementById("btnInc").classList.toggle("on", t === "income");
   document.getElementById("btnExp").classList.toggle("on", t === "expense");
+  document.getElementById("incCatWrap").style.display = t === "income" ? "" : "none";
+  document.getElementById("expMainWrap").style.display = t === "expense" ? "" : "none";
+  document.getElementById("expSubWrap").style.display = t === "expense" ? "" : "none";
   document.getElementById("assetBox").style.display = (t === "expense" && !editingId) ? "" : "none";
-  fillCatSel();
+  if(t === "income") fillIncomeCat();
+  else { fillExpMain(); fillExpSub(document.getElementById("expMain").value); }
 }
+function fillIncomeCat(sel){
+  document.getElementById("catSel").innerHTML =
+    INCOME_CATS.map(c => `<option value="${esc(c)}" ${c===sel?"selected":""}>${esc(c)}</option>`).join("");
+}
+function fillExpMain(sel){
+  let html = "";
+  for(const g in EXPENSE_TREE){
+    html += `<optgroup label="${esc(g)}">`;
+    for(const m in EXPENSE_TREE[g]) html += `<option value="${esc(m)}" ${m===sel?"selected":""}>${esc(m)}</option>`;
+    html += `</optgroup>`;
+  }
+  document.getElementById("expMain").innerHTML = html;
+}
+function fillExpSub(main, sel){
+  const subs = subsOf(main);
+  const s = document.getElementById("expSub");
+  if(!subs.length){ s.innerHTML = `<option value="">（此類不分細項）</option>`; s.disabled = true; }
+  else { s.disabled = false; s.innerHTML = subs.map(x => `<option value="${esc(x)}" ${x===sel?"selected":""}>${esc(x)}</option>`).join(""); }
+}
+document.getElementById("expMain").addEventListener("change", function(){ fillExpSub(this.value); });
+
 document.getElementById("assetChk").addEventListener("change", function(){
   document.getElementById("assetFields").style.display = this.checked ? "" : "none";
   if(this.checked && !document.getElementById("aCat").options.length){
@@ -615,32 +665,41 @@ function resetAssetBox(){
   document.getElementById("aLoc").value = "";
   document.getElementById("aQty").value = "1";
 }
-function fillCatSel(selected){
-  const sel = document.getElementById("catSel");
-  sel.innerHTML = DB.categories[entryType]
-    .map(c => `<option value="${c.code}" ${c.code===selected?"selected":""}>${c.code}　${esc(c.name)}</option>`).join("");
+async function registerAssetToSystem(asset){
+  if(!ASSET_PW) return {ok:false, error:"目前的角色沒有登錄財產的權限"};
+  try{
+    const res = await fetch(ASSET_API, {
+      method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"},
+      body: JSON.stringify({action:"add", password: ASSET_PW, asset})
+    });
+    return await res.json();
+  }catch(e){ return {ok:false, error:"連不到財產系統"}; }
 }
 
 document.getElementById("saveBtn").addEventListener("click", () => {
+  const branch = document.getElementById("branchSel").value;
   const date = document.getElementById("date").value;
   const amount = Number(document.getElementById("amount").value);
-  const cat = document.getElementById("catSel").value;
   const memo = document.getElementById("memo").value.trim();
   const who = document.getElementById("who").value.trim();
+  let catMain, catSub;
+  if(entryType === "income"){ catMain = document.getElementById("catSel").value; catSub = ""; }
+  else { catMain = document.getElementById("expMain").value; catSub = document.getElementById("expSub").value || ""; }
+  if(!branch){ alert("請選分院"); return; }
   if(!date){ alert("請選日期"); return; }
-  if(!cat){ alert("請先到「會計科目」頁新增科目"); return; }
+  if(!catMain){ alert("請選會計科目"); return; }
   if(!(amount > 0)){ alert("請填金額（大於 0）"); document.getElementById("amount").focus(); return; }
 
   if(editingId){
     const e = DB.entries.find(e => e.id === editingId);
     if(e){
-      Object.assign(e, {date, type:entryType, cat, amount, memo, who});
+      Object.assign(e, {date, branch, type:entryType, catMain, catSub, amount, memo, who});
       push("updateEntry", {entry: e});
     }
     stopEditing();
   }else{
     const entry = { id: Date.now() + "_" + Math.random().toString(36).slice(2,7),
-      date, type:entryType, cat, amount, memo, who };
+      date, branch, type:entryType, catMain, catSub, amount, memo, who };
     DB.entries.push(entry);
     push("addEntry", {entry});
     if(entryType === "expense" && document.getElementById("assetChk").checked){
@@ -651,7 +710,7 @@ document.getElementById("saveBtn").addEventListener("click", () => {
         qty: Number(document.getElementById("aQty").value) || 1,
         keeper: who,
         amount: amount,
-        note: "會計入帳 " + date + (memo ? "｜" + memo : "")
+        note: "會計入帳 " + date + "｜" + branch + (memo ? "｜" + memo : "")
       };
       registerAssetToSystem(asset).then(r => {
         if(r.ok){ alert("已同步登錄財產：" + (r.message || asset.name)); renderAssetPanel(); }
@@ -672,14 +731,15 @@ function startEditing(id){
   if(!e) return;
   editingId = id;
   setType(e.type);
+  if(DB.branches.includes(e.branch)) document.getElementById("branchSel").value = e.branch;
   document.getElementById("date").value = e.date;
-  fillCatSel(e.cat);
+  if(e.type === "income"){ fillIncomeCat(e.catMain); }
+  else { fillExpMain(e.catMain); fillExpSub(e.catMain, e.catSub); }
   document.getElementById("amount").value = e.amount;
   document.getElementById("memo").value = e.memo || "";
   document.getElementById("who").value = e.who || "";
   document.getElementById("editBanner").style.display = "block";
   document.getElementById("cancelEditBtn").style.display = "inline-block";
-  // 切到記一筆頁
   document.querySelector('nav button[data-page="entry"]').click();
   window.scrollTo({top:0, behavior:"smooth"});
 }
@@ -700,7 +760,7 @@ document.getElementById("cancelEditBtn").addEventListener("click", () => {
 function delEntry(id){
   const e = DB.entries.find(e => e.id === id);
   if(!e) return;
-  if(!confirm(`確定刪除這筆？\n${e.date}　${catName(e.cat)}　${fmt(e.amount)} 元\n${e.memo||""}`)) return;
+  if(!confirm(`確定刪除這筆？\n${e.date}　${e.branch}　${catLabel(e)}　${fmt(e.amount)} 元\n${e.memo||""}`)) return;
   DB.entries = DB.entries.filter(x => x.id !== id);
   if(editingId === id) stopEditing();
   push("deleteEntry", {id});
@@ -710,12 +770,13 @@ function delEntry(id){
 /* ════════════════ 共用：表格列 ════════════════ */
 function entryRows(list, withActions){
   withActions = withActions && canWrite();
-  const head = `<tr><th>日期</th><th>類型</th><th>科目</th><th style="text-align:right;">金額</th><th>摘要</th><th>經手人</th>${withActions?"<th></th>":""}</tr>`;
+  const head = `<tr><th>日期</th><th>分院</th><th>類型</th><th>會計科目</th><th style="text-align:right;">金額</th><th>摘要</th><th>經手人</th>${withActions?"<th></th>":""}</tr>`;
   const rows = list.map(e => `
     <tr>
       <td style="white-space:nowrap;">${e.date}</td>
+      <td><span class="branchTag">${esc(e.branch||"")}</span></td>
       <td><span class="tag ${e.type==="income"?"inc":"exp"}">${e.type==="income"?"收入":"支出"}</span></td>
-      <td>${esc(catName(e.cat))}</td>
+      <td>${esc(catLabel(e))}</td>
       <td class="amt ${e.type==="income"?"inc":"exp"}">${e.type==="income"?"+":"−"}${fmt(e.amount)}</td>
       <td>${esc(e.memo)}</td>
       <td>${esc(e.who)}</td>
@@ -723,35 +784,39 @@ function entryRows(list, withActions){
         <button class="btn ghost sm" onclick="startEditing('${e.id}')">改</button>
         <button class="btn danger sm" onclick="delEntry('${e.id}')">刪</button></td>`:""}
     </tr>`).join("");
-  return head + (rows || `<tr><td colspan="7" style="text-align:center; color:#8a8371; padding:1.2rem;">目前沒有資料</td></tr>`);
+  return head + (rows || `<tr><td colspan="8" style="text-align:center; color:#8a8371; padding:1.2rem;">目前沒有資料</td></tr>`);
 }
 function sortByDateDesc(list){
   return [...list].sort((a,b) => b.date.localeCompare(a.date) || String(b.id).localeCompare(String(a.id)));
 }
-
-/* ════════════════ 明細頁 ════════════════ */
 function monthOptions(){
-  const months = [...new Set(DB.entries.map(e => ym(e.date)))].sort().reverse();
-  return months;
+  return [...new Set(DB.entries.map(e => ym(e.date)))].sort().reverse();
 }
+
+/* ════════════════ 明細・搜尋頁 ════════════════ */
 function renderLedger(){
   const fm = document.getElementById("fMonth");
-  const cur = fm.value;
-  fm.innerHTML = `<option value="">全部年月</option>` + monthOptions().map(m => `<option value="${m}" ${m===cur?"selected":""}>${ymLabel(m)}</option>`).join("");
+  const curM = fm.value;
+  fm.innerHTML = `<option value="">全部年月</option>` + monthOptions().map(m => `<option value="${m}" ${m===curM?"selected":""}>${ymLabel(m)}</option>`).join("");
 
   const fc = document.getElementById("fCat");
   const curC = fc.value;
-  fc.innerHTML = `<option value="">全部</option>` +
-    [...DB.categories.income, ...DB.categories.expense]
-      .map(c => `<option value="${c.code}" ${c.code===curC?"selected":""}>${c.code}　${esc(c.name)}</option>`).join("");
+  const catOptGroups =
+    `<optgroup label="收入">` + INCOME_CATS.map(c => `<option value="${esc(c)}" ${c===curC?"selected":""}>${esc(c)}</option>`).join("") + `</optgroup>` +
+    Object.keys(EXPENSE_TREE).map(g =>
+      `<optgroup label="支出・${esc(g)}">` +
+      Object.keys(EXPENSE_TREE[g]).map(m => `<option value="${esc(m)}" ${m===curC?"selected":""}>${esc(m)}</option>`).join("") +
+      `</optgroup>`).join("");
+  fc.innerHTML = `<option value="">全部科目</option>` + catOptGroups;
 
-  const mv = fm.value, tv = document.getElementById("fType").value,
-        cv = fc.value, kw = document.getElementById("fKw").value.trim();
+  const bv = document.getElementById("fBranch").value,
+        mv = fm.value, cv = fc.value,
+        kw = document.getElementById("fKw").value.trim();
   let list = DB.entries.filter(e =>
+    (!bv || e.branch === bv) &&
     (!mv || ym(e.date) === mv) &&
-    (!tv || e.type === tv) &&
-    (!cv || e.cat === cv) &&
-    (!kw || (e.memo||"").includes(kw) || (e.who||"").includes(kw))
+    (!cv || e.catMain === cv) &&
+    (!kw || (e.memo||"").includes(kw) || (e.who||"").includes(kw) || (e.catMain||"").includes(kw) || (e.catSub||"").includes(kw))
   );
   list = sortByDateDesc(list);
   const inc = list.filter(e=>e.type==="income").reduce((s,e)=>s+e.amount,0);
@@ -760,17 +825,16 @@ function renderLedger(){
     `共 ${list.length} 筆　｜　收入 <b class="i">${fmt(inc)}</b> 元　｜　支出 <b class="e">${fmt(exp)}</b> 元　｜　結餘 <b class="b">${fmt(inc-exp)}</b> 元`;
   document.getElementById("ledgerTable").innerHTML = entryRows(list, true);
 }
-["fMonth","fType","fCat"].forEach(id => document.getElementById(id).addEventListener("change", renderLedger));
+["fBranch","fMonth","fCat"].forEach(id => document.getElementById(id).addEventListener("change", renderLedger));
 document.getElementById("fKw").addEventListener("input", renderLedger);
 document.getElementById("fClear").addEventListener("click", () => {
-  document.getElementById("fMonth").value = "";
-  document.getElementById("fType").value = "";
-  document.getElementById("fCat").value = "";
+  ["fBranch","fMonth","fCat"].forEach(id => document.getElementById(id).value = "");
   document.getElementById("fKw").value = "";
   renderLedger();
 });
 
 /* ════════════════ 統計頁 ════════════════ */
+document.getElementById("sBranch").addEventListener("change", renderStats);
 document.getElementById("sPeriod").addEventListener("change", () => {
   document.getElementById("sMonthWrap").style.display = "none";
   renderStats();
@@ -804,8 +868,10 @@ function statPeriod(){
 
 function renderStats(){
   const {label, test} = statPeriod();
-  document.getElementById("statsTitle").textContent = "統計報表　—　" + label;
-  const list = DB.entries.filter(test);
+  const bv = document.getElementById("sBranch").value;
+  const branchLabel = bv ? "　·　" + bv : "　·　全部分院";
+  document.getElementById("statsTitle").textContent = "統計報表　—　" + label + branchLabel;
+  const list = DB.entries.filter(e => test(e) && (!bv || e.branch === bv));
   const inc = list.filter(e=>e.type==="income").reduce((s,e)=>s+e.amount,0);
   const exp = list.filter(e=>e.type==="expense").reduce((s,e)=>s+e.amount,0);
   const bal = inc - exp;
@@ -817,23 +883,42 @@ function renderStats(){
 
   renderCatBars("incBars", list.filter(e=>e.type==="income"), inc, "inc");
   renderCatBars("expBars", list.filter(e=>e.type==="expense"), exp, "exp");
-  renderTrend();
+  renderBranchBars(list);
+  renderTrend(bv);
 }
 function renderCatBars(elId, list, total, cls){
   const byCat = {};
-  list.forEach(e => byCat[e.cat] = (byCat[e.cat]||0) + e.amount);
+  list.forEach(e => byCat[e.catMain] = (byCat[e.catMain]||0) + e.amount);
   const rows = Object.entries(byCat).sort((a,b) => b[1]-a[1]);
   const max = rows.length ? rows[0][1] : 0;
-  document.getElementById(elId).innerHTML = rows.length ? rows.map(([code,amt]) => `
+  document.getElementById(elId).innerHTML = rows.length ? rows.map(([name,amt]) => `
     <div class="barRow">
-      <div class="name" title="${esc(catName(code))}">${esc(catName(code))}</div>
+      <div class="name" title="${esc(name)}">${esc(name)}</div>
       <div class="barTrack"><div class="barFill ${cls}" style="width:${max? (amt/max*100).toFixed(1):0}%"></div></div>
       <div class="val">${fmt(amt)} 元</div>
       <div class="pct">${total? (amt/total*100).toFixed(1):0}%</div>
     </div>`).join("")
     : `<div style="color:#8a8371; padding:0.5rem 0;">此期間沒有資料</div>`;
 }
-function renderTrend(){
+function renderBranchBars(list){
+  const rows = DB.branches.map(b => {
+    const inc = list.filter(e => e.branch===b && e.type==="income").reduce((s,e)=>s+e.amount,0);
+    const exp = list.filter(e => e.branch===b && e.type==="expense").reduce((s,e)=>s+e.amount,0);
+    return {b, inc, exp, bal: inc-exp};
+  }).filter(r => r.inc || r.exp);
+  const max = Math.max(1, ...rows.map(r => Math.max(r.inc, r.exp)));
+  document.getElementById("branchBars").innerHTML = rows.length ? rows.map(r => `
+    <div class="barRow" style="grid-template-columns:8rem 1fr 12rem;">
+      <div class="name">${esc(r.b)}</div>
+      <div class="barTrack" style="height:auto; background:none; display:flex; flex-direction:column; gap:2px;">
+        <div class="barTrack"><div class="barFill inc" style="width:${(r.inc/max*100).toFixed(1)}%"></div></div>
+        <div class="barTrack"><div class="barFill exp" style="width:${(r.exp/max*100).toFixed(1)}%"></div></div>
+      </div>
+      <div class="val" style="font-size:0.9rem;">收 <b class="i" style="color:var(--income)">${fmt(r.inc)}</b>／支 <b class="e" style="color:var(--expense)">${fmt(r.exp)}</b><br>結餘 ${fmt(r.bal)}</div>
+    </div>`).join("")
+    : `<div style="color:#8a8371; padding:0.5rem 0;">此期間沒有資料</div>`;
+}
+function renderTrend(bv){
   const now = new Date();
   const months = [];
   for(let i=11; i>=0; i--){
@@ -841,12 +926,10 @@ function renderTrend(){
     months.push(d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0"));
   }
   const data = months.map(m => {
-    const list = DB.entries.filter(e => ym(e.date) === m);
-    return {
-      m,
+    const list = DB.entries.filter(e => ym(e.date) === m && (!bv || e.branch === bv));
+    return { m,
       inc: list.filter(e=>e.type==="income").reduce((s,e)=>s+e.amount,0),
-      exp: list.filter(e=>e.type==="expense").reduce((s,e)=>s+e.amount,0)
-    };
+      exp: list.filter(e=>e.type==="expense").reduce((s,e)=>s+e.amount,0) };
   });
   const max = Math.max(1, ...data.map(d => Math.max(d.inc, d.exp)));
   document.getElementById("trend").innerHTML = data.map(d => `
@@ -859,62 +942,78 @@ function renderTrend(){
     </div>`).join("");
 }
 
-/* ════════════════ 科目管理 ════════════════ */
-function nextCode(type){
-  const prefix = type === "income" ? 4 : 5;
-  const used = DB.categories[type].map(c => Number(c.code)).filter(n => !isNaN(n));
-  let n = prefix * 100 + 1;
-  while(used.includes(n)) n++;
-  return String(n);
+function renderAssetPanel(){
+  const el = document.getElementById("assetPanel");
+  fetch(ASSET_API).then(r => r.json()).then(d => {
+    const assets = (d.assets || []).filter(a => a.status !== "報廢");
+    const total = assets.reduce((s,a) => s + (Number(a.amount) || 0), 0);
+    const noPrice = assets.filter(a => !Number(a.amount)).length;
+    el.innerHTML =
+      `<div class="cards" style="margin-bottom:0.6rem;">
+        <div class="card"><div class="label">財產件數（不含報廢）</div><div class="num">${assets.length} 件</div></div>
+        <div class="card balance"><div class="label">財產總值</div><div class="num">${fmt(total)} 元</div></div>
+      </div>
+      <div class="hint" style="margin:0;">${noPrice ? "其中 " + noPrice + " 件未登記金額。" : ""}資料來自財產管理系統，
+      <a href="${ASSET_SITE}" target="_blank" style="color:var(--bright); font-weight:700;">開啟寶嚴財產管理系統 →</a></div>`;
+  }).catch(() => { el.innerHTML = '<span class="hint" style="margin:0;">⚠ 目前連不到財產管理系統。</span>'; });
 }
-function renderCats(){
-  ["income","expense"].forEach(type => {
-    const el = document.getElementById(type === "income" ? "incCatList" : "expCatList");
-    el.innerHTML = DB.categories[type].map(c => {
-      const cnt = DB.entries.filter(e => e.cat === c.code).length;
-      const btns = isAdmin() ? `
-        <button class="btn ghost sm" onclick="renameCat('${type}','${c.code}')">改名</button>
-        <button class="btn danger sm" onclick="delCat('${type}','${c.code}')" ${cnt?"disabled style='opacity:0.35;cursor:not-allowed;'":""}>刪</button>` : "";
-      return `<li>
-        <span class="code">${c.code}</span>
-        <span class="cname">${esc(c.name)}</span>
-        <span class="cnt">${cnt} 筆</span>${btns}
-      </li>`;
-    }).join("");
-  });
+
+/* ════════════════ 分院管理 ════════════════ */
+function renderBranches(){
+  const el = document.getElementById("branchList");
+  el.innerHTML = DB.branches.map(b => {
+    const cnt = DB.entries.filter(e => e.branch === b).length;
+    const btns = isAdmin() ? `
+      <button class="btn ghost sm" onclick="renameBranch('${esc(b).replace(/'/g,"\\'")}')">改名</button>
+      <button class="btn danger sm" onclick="delBranch('${esc(b).replace(/'/g,"\\'")}')" ${cnt||DB.branches.length<=1?"disabled style='opacity:0.35;cursor:not-allowed;'":""}>刪</button>` : "";
+    return `<li><span class="cname">🏛 ${esc(b)}</span><span class="cnt">${cnt} 筆</span>${btns}</li>`;
+  }).join("");
 }
-function addCat(type, inputId){
-  const inp = document.getElementById(inputId);
+function addBranch(){
+  const inp = document.getElementById("newBranch");
   const name = inp.value.trim();
   if(!name){ inp.focus(); return; }
-  if(DB.categories[type].some(c => c.name === name)){ alert("已有同名科目"); return; }
-  DB.categories[type].push({code: nextCode(type), name});
+  if(DB.branches.includes(name)){ alert("已有同名分院"); return; }
+  DB.branches.push(name);
   inp.value = "";
-  push("saveCats", {categories: DB.categories});
+  push("saveBranches", {branches: DB.branches});
   save(); renderAll();
 }
-document.getElementById("addIncBtn").addEventListener("click", () => addCat("income","newIncCat"));
-document.getElementById("addExpBtn").addEventListener("click", () => addCat("expense","newExpCat"));
-document.getElementById("newIncCat").addEventListener("keydown", e => { if(e.key==="Enter"){ e.preventDefault(); addCat("income","newIncCat"); }});
-document.getElementById("newExpCat").addEventListener("keydown", e => { if(e.key==="Enter"){ e.preventDefault(); addCat("expense","newExpCat"); }});
+function renameBranch(oldName){
+  const name = prompt("分院新名稱：", oldName);
+  if(!name || !name.trim() || name.trim() === oldName) return;
+  const nn = name.trim();
+  if(DB.branches.includes(nn)){ alert("已有同名分院"); return; }
+  DB.branches = DB.branches.map(b => b === oldName ? nn : b);
+  // 同步既有帳目的分院名（前端＋雲端）
+  const affected = DB.entries.filter(e => e.branch === oldName);
+  affected.forEach(e => { e.branch = nn; });
+  push("saveBranches", {branches: DB.branches});
+  affected.forEach(e => push("updateEntry", {entry: e}));
+  save(); renderAll();
+}
+function delBranch(name){
+  const cnt = DB.entries.filter(e => e.branch === name).length;
+  if(cnt){ alert("此分院已有 " + cnt + " 筆帳目，不能刪除。"); return; }
+  if(DB.branches.length <= 1){ alert("至少要保留一個分院。"); return; }
+  if(!confirm(`確定刪除分院「${name}」？`)) return;
+  DB.branches = DB.branches.filter(b => b !== name);
+  push("saveBranches", {branches: DB.branches});
+  save(); renderAll();
+}
+document.getElementById("addBranchBtn").addEventListener("click", addBranch);
+document.getElementById("newBranch").addEventListener("keydown", e => { if(e.key==="Enter"){ e.preventDefault(); addBranch(); }});
 
-function renameCat(type, code){
-  const c = DB.categories[type].find(c => c.code === code);
-  if(!c) return;
-  const name = prompt("科目新名稱：", c.name);
-  if(!name || !name.trim()) return;
-  c.name = name.trim();
-  push("saveCats", {categories: DB.categories});
-  save(); renderAll();
-}
-function delCat(type, code){
-  const cnt = DB.entries.filter(e => e.cat === code).length;
-  if(cnt){ alert("此科目已有 " + cnt + " 筆帳目，不能刪除。"); return; }
-  const c = DB.categories[type].find(c => c.code === code);
-  if(!confirm(`確定刪除科目「${c.code} ${c.name}」？`)) return;
-  DB.categories[type] = DB.categories[type].filter(c => c.code !== code);
-  push("saveCats", {categories: DB.categories});
-  save(); renderAll();
+function renderCatRef(){
+  const incHtml = `<div class="grp"><h4 style="color:var(--income)">收入科目</h4>` +
+    INCOME_CATS.map(c => `<div class="mainItem"><b>${esc(c)}</b></div>`).join("") + `</div>`;
+  const expHtml = Object.keys(EXPENSE_TREE).map(g =>
+    `<div class="grp"><h4 style="color:var(--expense)">支出・${esc(g)}</h4>` +
+    Object.keys(EXPENSE_TREE[g]).map(m => {
+      const subs = EXPENSE_TREE[g][m];
+      return `<div class="mainItem"><b>${esc(m)}</b>${subs.length ? `<div class="subs">${subs.map(esc).join("、")}</div>` : ""}</div>`;
+    }).join("") + `</div>`).join("");
+  document.getElementById("catRef").innerHTML = incHtml + expHtml;
 }
 
 /* ════════════════ 備份/匯出 ════════════════ */
@@ -938,10 +1037,11 @@ document.getElementById("impFile").addEventListener("change", ev => {
   reader.onload = () => {
     try{
       const obj = JSON.parse(reader.result);
-      if(!obj.categories || !Array.isArray(obj.entries)) throw new Error("格式不對");
+      if(!Array.isArray(obj.entries)) throw new Error("格式不對");
       if(!confirm(`匯入備份會「完全取代」雲端共用帳本的目前資料（所有人都會看到新資料）。\n備份內有 ${obj.entries.length} 筆帳目。確定匯入？`)) return;
-      DB = obj; save(); renderAll();
-      push("saveAll", {categories: DB.categories, entries: DB.entries});
+      DB = { branches: (obj.branches && obj.branches.length ? obj.branches : ["總院"]), entries: obj.entries };
+      save(); renderAll();
+      push("saveAll", {branches: DB.branches, entries: DB.entries});
       alert("匯入完成！");
     }catch(e){ alert("這個檔案不是有效的寶嚴會計備份檔。"); }
     ev.target.value = "";
@@ -949,19 +1049,19 @@ document.getElementById("impFile").addEventListener("change", ev => {
   reader.readAsText(f, "utf-8");
 });
 document.getElementById("expCsvBtn").addEventListener("click", () => {
-  const rows = [["日期","類型","科目代號","科目","金額","摘要","經手人"]];
+  const rows = [["日期","分院","類型","大類","子項","金額","摘要","經手人"]];
   sortByDateDesc(DB.entries).reverse().forEach(e => {
-    rows.push([e.date, e.type==="income"?"收入":"支出", e.cat, catName(e.cat), e.amount, e.memo||"", e.who||""]);
+    rows.push([e.date, e.branch||"", e.type==="income"?"收入":"支出", e.catMain||"", e.catSub||"", e.amount, e.memo||"", e.who||""]);
   });
   const csv = "﻿" + rows.map(r => r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(",")).join("\r\n");
   download("寶嚴收支明細_" + today() + ".csv", csv, "text/csv;charset=utf-8");
 });
 document.getElementById("wipeBtn").addEventListener("click", () => {
-  if(!confirm("確定要清空「雲端共用帳本」的全部資料？所有人的畫面都會清空！（會先自動下載一份備份）")) return;
+  if(!confirm("確定要清空「雲端共用帳本」的全部帳目？所有人的畫面都會清空！（分院設定會保留，清空前先自動下載一份備份）")) return;
   exportJson();
   if(!confirm("備份已下載。真的要清空嗎？此動作無法復原！")) return;
-  DB = JSON.parse(JSON.stringify(DEFAULT_DATA));
-  push("saveAll", {categories: DB.categories, entries: DB.entries});
+  DB.entries = [];
+  push("saveAll", {branches: DB.branches, entries: DB.entries});
   save(); renderAll();
 });
 
@@ -980,21 +1080,22 @@ function renderQuick(){
 
 /* ════════════════ 總繪製 ════════════════ */
 function renderAll(){
+  fillBranchSelects();
   renderQuick();
   renderLedger();
   renderStats();
-  renderCats();
-  fillCatSel(document.getElementById("catSel").value);
+  renderBranches();
+  renderCatRef();
 }
 
 /* 啟動 */
 document.getElementById("pwBtn").addEventListener("click", submitPw);
 document.getElementById("pwInput").addEventListener("keydown", e => { if(e.key === "Enter") submitPw(); });
-load();                       // 先用本機快取畫出畫面
+load();
 document.getElementById("date").value = today();
 setType("income");
 renderAll();
-if(PW){ cloudLoad(); }        // 有密碼→抓雲端共用帳本
+if(PW){ cloudLoad(); }
 else { showPwOverlay(); setSync("off", "尚未登入"); }
 </script>
 </body>
