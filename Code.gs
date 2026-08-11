@@ -13,7 +13,8 @@
  *   asset_url       寶嚴財產管理系統後端 exec 網址（登入時發給前端，前端直接寫入）
  *   asset_password  財產系統「登錄密碼」（只能新增財產、不能改刪），僅發給管理／記帳角色
  *
- * 帳目每筆：id｜日期｜分院｜類型(income/expense)｜大類｜子項｜金額｜摘要｜經手人｜建立時間
+ * 帳目每筆：id｜日期｜分院｜類型(income/expense)｜大類｜子項｜金額｜摘要｜經手人｜建立時間｜最後修改時間
+ * （建立時間只在新增時寫入、修改時保留原值；最後修改時間每次新增/修改都會更新）
  */
 
 var DEFAULT_PASSWORD = 'baoyan2026';
@@ -24,7 +25,7 @@ var DEFAULT_ASSET_URL = 'https://script.google.com/macros/s/AKfycbzbwFPLew8gGclQ
 var DEFAULT_BRANCHES = '台東・樂山 ESG 創生園區,高雄・圓道禪院,台北・寶嚴善首講堂,新北・寶嚴善覺講堂,台中・寶嚴善學講堂／EPIC 禪藝實相人文空間,其他';
 var TZ = 'Asia/Taipei';
 
-var LEDGER_HEADERS = ['id','日期','分院','類型','大類','子項','金額','摘要','經手人','建立時間'];
+var LEDGER_HEADERS = ['id','日期','分院','類型','大類','子項','金額','摘要','經手人','建立時間','最後修改時間'];
 
 function getSS_() {
   var props = PropertiesService.getScriptProperties();
@@ -119,16 +120,22 @@ function readEntries_(ss) {
       catSub: String(rows[i][5] || ''),
       amount: Number(rows[i][6]) || 0,
       memo: String(rows[i][7] || ''),
-      who: String(rows[i][8] || '')
+      who: String(rows[i][8] || ''),
+      created: String(rows[i][9] || ''),
+      modified: String(rows[i][10] || '')
     });
   }
   return out;
 }
 
+// created 若前端有帶回原值（編輯既有帳目）就保留，沒有（新增）才蓋成現在——
+// 避免每次修改都把「建立時間」洗成編輯當下的時間。
 function entryRow_(e) {
+  var now = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm:ss');
+  var created = e.created ? String(e.created) : now;
   return ["'" + e.id, "'" + e.date, e.branch || '', e.type, e.catMain || '', e.catSub || '',
           Number(e.amount) || 0, e.memo || '', e.who || '',
-          Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm:ss')];
+          created, now];
 }
 
 function json_(obj) {

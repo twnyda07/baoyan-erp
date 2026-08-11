@@ -224,6 +224,8 @@ footer{text-align:center; padding:1.5rem 1rem 2.5rem; color:#8a8371; font-size:0
   <button id="logoutBtn" type="button">⎋ 登出</button>
 </header>
 
+<div id="pendingBanner" class="noPrint" style="display:none; background:#FFF6DF; border-bottom:2px solid var(--gold); color:#7a5a12; padding:0.6rem 1.2rem; font-size:0.9rem; line-height:1.8;"></div>
+
 <nav class="noPrint">
   <button data-page="entry" class="active">✎ 記一筆</button>
   <button data-page="ledger">🔍 收支明細・搜尋</button>
@@ -432,8 +434,9 @@ const BACKEND_URL = "https://script.google.com/macros/s/AKfycbwUbLdImMWtLqQNzb-O
 const PW_KEY = "baoyan_erp_pw";
 let PW = localStorage.getItem(PW_KEY) || "";
 
-/* 財產管理系統整合 */
-const ASSET_API = "https://script.google.com/macros/s/AKfycbzbwFPLew8gGclQyD0yxALcVXsJ3AQGpEh6ZakTBT6Ciic7dM8_QGl0qxa-7qdlABO4/exec";
+/* 財產管理系統整合：ASSET_API 只是連不上雲端設定時的保底值，
+   登入成功後一律以後端「設定」表的 asset_url 為準（見 cloudLoad） */
+let ASSET_API = "https://script.google.com/macros/s/AKfycbzbwFPLew8gGclQyD0yxALcVXsJ3AQGpEh6ZakTBT6Ciic7dM8_QGl0qxa-7qdlABO4/exec";
 const ASSET_SITE = "https://twnyda07.github.io/baoyan-assets/";
 const ASSET_CATS = ["法器","音響設備","電器","家具","寢具","廚房用品","清潔用品","文具用品","書籍經典","其他"];
 let ASSET_PW = "";
@@ -462,12 +465,10 @@ const EXPENSE_TREE = {
     "保險費": []
   }
 };
-function expenseMains(){
-  const out = [];
-  for(const g in EXPENSE_TREE) for(const m in EXPENSE_TREE[g]) out.push(m);
-  return out;
+function isKnownExpenseMain(main){
+  for(const g in EXPENSE_TREE) if(Object.prototype.hasOwnProperty.call(EXPENSE_TREE[g], main)) return true;
+  return false;
 }
-function allMains(){ return [...INCOME_CATS, ...expenseMains()]; }
 function subsOf(main){
   for(const g in EXPENSE_TREE) if(Object.prototype.hasOwnProperty.call(EXPENSE_TREE[g], main)) return EXPENSE_TREE[g][main];
   return [];
@@ -504,37 +505,105 @@ async function api(action, payload){
   });
   return res.json();
 }
-async function push(action, payload){
+
+/* ── 待同步佇列：同步失敗時先存起來，不讓下次載入雲端資料把這筆改動悄悄蓋掉 ── */
+const PENDING_KEY = "baoyan_erp_pending_v1";
+let PENDING = [];
+function loadPending(){
+  try{ PENDING = JSON.parse(localStorage.getItem(PENDING_KEY) || "[]"); }catch(e){ PENDING = []; }
+}
+function savePending(){ localStorage.setItem(PENDING_KEY, JSON.stringify(PENDING)); }
+function queuePending(action, payload, label){
+  PENDING.push({ pid: Date.now() + "_" + Math.random().toString(36).slice(2,6), action, payload, label: label || action, ts: Date.now() });
+  savePending();
+  renderPendingBanner();
+}
+function pendingEntryIds(){
+  const s = new Set();
+  PENDING.forEach(p => { if((p.action==="addEntry"||p.action==="updateEntry") && p.payload && p.payload.entry) s.add(p.payload.entry.id); });
+  return s;
+}
+function renderPendingBanner(){
+  const el = document.getElementById("pendingBanner");
+  if(!el) return;
+  if(!PENDING.length){ el.style.display = "none"; el.innerHTML = ""; return; }
+  el.style.display = "block";
+  el.innerHTML = `⚠ 有 <b>${PENDING.length}</b> 筆尚未同步到雲端：${PENDING.map(p=>esc(p.label)).join("、")}。
+    請勿在此裝置清除瀏覽器資料或改用別的裝置記帳，恢復網路後會自動重試，也可
+    <button class="btn sm gold" id="retryPendingBtn" type="button">立即重試</button>`;
+  const btn = document.getElementById("retryPendingBtn");
+  if(btn) btn.addEventListener("click", () => flushPending(true));
+}
+async function flushPending(manual){
+  if(!PENDING.length) return;
+  if(manual) setSync("busy");
+  const remaining = [];
+  for(const p of PENDING){
+    try{
+      const r = await api(p.action, p.payload);
+      if(!r.ok) remaining.push(p);
+    }catch(e){ remaining.push(p); }
+  }
+  PENDING = remaining;
+  savePending();
+  renderPendingBanner();
+  if(manual){
+    alert(PENDING.length ? ("仍有 " + PENDING.length + " 筆同步失敗，請確認網路後再試一次。") : "已全部同步完成！");
+    if(!PENDING.length) cloudLoad();
+  }
+}
+// 把還沒同步成功的本機異動，疊回剛從雲端載入的資料上——避免它們被雲端版本悄悄覆蓋消失
+function mergePendingIntoDB(){
+  PENDING.forEach(p => {
+    if(p.action === "addEntry" && p.payload && p.payload.entry){
+      if(!DB.entries.some(e => e.id === p.payload.entry.id)) DB.entries.push(p.payload.entry);
+    } else if(p.action === "updateEntry" && p.payload && p.payload.entry){
+      const idx = DB.entries.findIndex(e => e.id === p.payload.entry.id);
+      if(idx >= 0) DB.entries[idx] = p.payload.entry; else DB.entries.push(p.payload.entry);
+    } else if(p.action === "deleteEntry" && p.payload){
+      DB.entries = DB.entries.filter(e => e.id !== p.payload.id);
+    }
+  });
+}
+async function push(action, payload, label){
   setSync("busy");
   try{
     const r = await api(action, payload);
-    if(r.ok){ setSync("ok"); return r; }
+    if(r.ok){ setSync(PENDING.length ? "off" : "ok", PENDING.length ? "⚠ 尚有未同步資料" : undefined); return r; }
     if(r.error === "bad_password"){ logoutPw("密碼已變更，請重新輸入。"); return null; }
     if(r.error === "no_permission"){ alert("您的權限不足，無法執行此操作。"); cloudLoad(); return null; }
-    setSync("off"); alert("雲端同步失敗：" + r.error); return null;
+    queuePending(action, payload, label);
+    setSync("off", "⚠ 尚有未同步資料");
+    alert("雲端同步失敗：" + r.error + "\n這筆已加入「待同步」清單，重新整理頁面也不會消失，會自動重試。");
+    return null;
   }catch(e){
-    setSync("off");
-    alert("雲端同步失敗（網路問題）。這筆已先存在本機畫面，請恢復網路後重新整理頁面確認。");
+    queuePending(action, payload, label);
+    setSync("off", "⚠ 尚有未同步資料");
+    alert("雲端同步失敗（網路問題）。這筆已加入「待同步」清單，重新整理頁面也不會消失，恢復網路後會自動重試。");
     return null;
   }
 }
 async function cloudLoad(){
   setSync("busy");
   try{
+    if(PENDING.length) await flushPending();
     const r = await api("load");
     if(!r.ok){
       if(r.error === "bad_password"){ logoutPw("密碼不對，請再試一次。"); return; }
       setSync("off"); return;
     }
     DB = { branches: (r.branches && r.branches.length ? r.branches : JSON.parse(JSON.stringify(DEFAULT_DATA.branches))), entries: r.entries || [] };
+    mergePendingIntoDB();
     ROLE = r.role || "admin";
     ASSET_PW = r.assetPw || "";
+    if(r.assetUrl) ASSET_API = r.assetUrl; // 財產系統網址一律以雲端「設定」表為準，換部署不必改前端程式
     save();
     hidePwOverlay();
     applyRole();
     renderAll();
     renderAssetPanel();
-    setSync("ok");
+    renderPendingBanner();
+    setSync(PENDING.length ? "off" : "ok", PENDING.length ? "⚠ 尚有未同步資料" : undefined);
   }catch(e){ setSync("off"); }
 }
 function showPwOverlay(err){
@@ -571,7 +640,8 @@ const DEFAULT_DATA = { branches: [
   "台中・寶嚴善學講堂／EPIC 禪藝實相人文空間",
   "其他"
 ], entries: [] };
-// entry: {id, date:"YYYY-MM-DD", branch, type:"income"|"expense", catMain, catSub, amount, memo, who}
+// entry: {id, date:"YYYY-MM-DD", branch, type:"income"|"expense", catMain, catSub, amount, memo, who, created, modified}
+// created/modified 由後端填寫並在 load 時帶回；前端新增時不用管，編輯時原樣帶著送回即可（entryRow_ 會保留 created）
 
 let DB;
 function load(){
@@ -638,9 +708,12 @@ function setType(t){
   if(t === "income") fillIncomeCat();
   else { fillExpMain(); fillExpSub(document.getElementById("expMain").value); }
 }
+// 科目常數未來若調整/刪減，舊帳目上還留著已移除的科目值——
+// 這時不要默默改選第一個選項，而是保留原值並標警示，讓使用者自己確認要不要改。
 function fillIncomeCat(sel){
-  document.getElementById("catSel").innerHTML =
-    INCOME_CATS.map(c => `<option value="${esc(c)}" ${c===sel?"selected":""}>${esc(c)}</option>`).join("");
+  let html = INCOME_CATS.map(c => `<option value="${esc(c)}" ${c===sel?"selected":""}>${esc(c)}</option>`).join("");
+  if(sel && !INCOME_CATS.includes(sel)) html = `<option value="${esc(sel)}" selected>⚠ ${esc(sel)}（已不在科目清單中，請確認或改選）</option>` + html;
+  document.getElementById("catSel").innerHTML = html;
 }
 function fillExpMain(sel){
   let html = "";
@@ -649,13 +722,21 @@ function fillExpMain(sel){
     for(const m in EXPENSE_TREE[g]) html += `<option value="${esc(m)}" ${m===sel?"selected":""}>${esc(m)}</option>`;
     html += `</optgroup>`;
   }
+  if(sel && !isKnownExpenseMain(sel)) html = `<option value="${esc(sel)}" selected>⚠ ${esc(sel)}（已不在科目清單中，請確認或改選）</option>` + html;
   document.getElementById("expMain").innerHTML = html;
 }
 function fillExpSub(main, sel){
   const subs = subsOf(main);
   const s = document.getElementById("expSub");
-  if(!subs.length){ s.innerHTML = `<option value="">（此類不分細項）</option>`; s.disabled = true; }
-  else { s.disabled = false; s.innerHTML = subs.map(x => `<option value="${esc(x)}" ${x===sel?"selected":""}>${esc(x)}</option>`).join(""); }
+  if(!subs.length){
+    if(sel){ s.innerHTML = `<option value="${esc(sel)}" selected>⚠ ${esc(sel)}（此大類目前不分細項，請確認或清除）</option>`; s.disabled = false; }
+    else { s.innerHTML = `<option value="">（此類不分細項）</option>`; s.disabled = true; }
+    return;
+  }
+  s.disabled = false;
+  let html = subs.map(x => `<option value="${esc(x)}" ${x===sel?"selected":""}>${esc(x)}</option>`).join("");
+  if(sel && !subs.includes(sel)) html = `<option value="${esc(sel)}" selected>⚠ ${esc(sel)}（已不在細項清單中，請確認或改選）</option>` + html;
+  s.innerHTML = html;
 }
 document.getElementById("expMain").addEventListener("change", function(){ fillExpSub(this.value); });
 
@@ -686,7 +767,7 @@ async function registerAssetToSystem(asset){
 document.getElementById("saveBtn").addEventListener("click", () => {
   const branch = document.getElementById("branchSel").value;
   const date = document.getElementById("date").value;
-  const amount = Number(document.getElementById("amount").value);
+  const amount = Math.round(Number(document.getElementById("amount").value));
   const memo = document.getElementById("memo").value.trim();
   const who = document.getElementById("who").value.trim();
   let catMain, catSub;
@@ -701,14 +782,14 @@ document.getElementById("saveBtn").addEventListener("click", () => {
     const e = DB.entries.find(e => e.id === editingId);
     if(e){
       Object.assign(e, {date, branch, type:entryType, catMain, catSub, amount, memo, who});
-      push("updateEntry", {entry: e});
+      push("updateEntry", {entry: e}, "修改「" + (memo || catLabel(e)) + "」" + fmt(amount) + "元");
     }
     stopEditing();
   }else{
     const entry = { id: Date.now() + "_" + Math.random().toString(36).slice(2,7),
       date, branch, type:entryType, catMain, catSub, amount, memo, who };
     DB.entries.push(entry);
-    push("addEntry", {entry});
+    push("addEntry", {entry}, "新增「" + (memo || catLabel(entry)) + "」" + fmt(amount) + "元");
     if(entryType === "expense" && document.getElementById("assetChk").checked){
       const asset = {
         name: (document.getElementById("aName").value.trim() || memo || "未命名財產").slice(0,50),
@@ -770,17 +851,18 @@ function delEntry(id){
   if(!confirm(`確定刪除這筆？\n${e.date}　${e.branch}　${catLabel(e)}　${fmt(e.amount)} 元\n${e.memo||""}`)) return;
   DB.entries = DB.entries.filter(x => x.id !== id);
   if(editingId === id) stopEditing();
-  push("deleteEntry", {id});
+  push("deleteEntry", {id}, "刪除「" + (e.memo || catLabel(e)) + "」" + fmt(e.amount) + "元");
   save(); renderAll();
 }
 
 /* ════════════════ 共用：表格列 ════════════════ */
 function entryRows(list, withActions){
   withActions = withActions && canWrite();
+  const pend = pendingEntryIds();
   const head = `<tr><th>日期</th><th>分院</th><th>類型</th><th>會計科目</th><th style="text-align:right;">金額</th><th>摘要</th><th>經手人</th>${withActions?"<th></th>":""}</tr>`;
   const rows = list.map(e => `
     <tr>
-      <td style="white-space:nowrap;">${e.date}</td>
+      <td style="white-space:nowrap;">${pend.has(e.id)?'<span title="尚未同步到雲端" style="color:#b8934e;">⏳</span> ':''}${e.date}</td>
       <td><span class="branchTag">${esc(e.branch||"")}</span></td>
       <td><span class="tag ${e.type==="income"?"inc":"exp"}">${e.type==="income"?"收入":"支出"}</span></td>
       <td>${esc(catLabel(e))}</td>
@@ -983,7 +1065,7 @@ function addBranch(){
   if(DB.branches.includes(name)){ alert("已有同名分院"); return; }
   DB.branches.push(name);
   inp.value = "";
-  push("saveBranches", {branches: DB.branches});
+  push("saveBranches", {branches: DB.branches}, "新增分院／專案「" + name + "」");
   save(); renderAll();
 }
 function renameBranch(oldName){
@@ -995,8 +1077,8 @@ function renameBranch(oldName){
   // 同步既有帳目的分院名（前端＋雲端）
   const affected = DB.entries.filter(e => e.branch === oldName);
   affected.forEach(e => { e.branch = nn; });
-  push("saveBranches", {branches: DB.branches});
-  affected.forEach(e => push("updateEntry", {entry: e}));
+  push("saveBranches", {branches: DB.branches}, "分院／專案改名「" + oldName + "」→「" + nn + "」");
+  affected.forEach(e => push("updateEntry", {entry: e}, "更新帳目分院為「" + nn + "」"));
   save(); renderAll();
 }
 function delBranch(name){
@@ -1005,7 +1087,7 @@ function delBranch(name){
   if(DB.branches.length <= 1){ alert("至少要保留一個分院。"); return; }
   if(!confirm(`確定刪除分院「${name}」？`)) return;
   DB.branches = DB.branches.filter(b => b !== name);
-  push("saveBranches", {branches: DB.branches});
+  push("saveBranches", {branches: DB.branches}, "刪除分院／專案「" + name + "」");
   save(); renderAll();
 }
 document.getElementById("addBranchBtn").addEventListener("click", addBranch);
@@ -1048,7 +1130,7 @@ document.getElementById("impFile").addEventListener("change", ev => {
       if(!confirm(`匯入備份會「完全取代」雲端共用帳本的目前資料（所有人都會看到新資料）。\n備份內有 ${obj.entries.length} 筆帳目。確定匯入？`)) return;
       DB = { branches: (obj.branches && obj.branches.length ? obj.branches : JSON.parse(JSON.stringify(DEFAULT_DATA.branches))), entries: obj.entries };
       save(); renderAll();
-      push("saveAll", {branches: DB.branches, entries: DB.entries});
+      push("saveAll", {branches: DB.branches, entries: DB.entries}, "匯入備份（整本取代）");
       alert("匯入完成！");
     }catch(e){ alert("這個檔案不是有效的寶嚴會計備份檔。"); }
     ev.target.value = "";
@@ -1068,7 +1150,7 @@ document.getElementById("wipeBtn").addEventListener("click", () => {
   exportJson();
   if(!confirm("備份已下載。真的要清空嗎？此動作無法復原！")) return;
   DB.entries = [];
-  push("saveAll", {branches: DB.branches, entries: DB.entries});
+  push("saveAll", {branches: DB.branches, entries: DB.entries}, "清空全部帳目");
   save(); renderAll();
 });
 
@@ -1099,9 +1181,11 @@ function renderAll(){
 document.getElementById("pwBtn").addEventListener("click", submitPw);
 document.getElementById("pwInput").addEventListener("keydown", e => { if(e.key === "Enter") submitPw(); });
 load();
+loadPending();
 document.getElementById("date").value = today();
 setType("income");
 renderAll();
+renderPendingBanner();
 if(PW){ cloudLoad(); }
 else { showPwOverlay(); setSync("off", "尚未登入"); }
 </script>
