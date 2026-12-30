@@ -430,13 +430,13 @@ footer{text-align:center; padding:1.5rem 1rem 2.5rem; color:#8a8371; font-size:0
 <script>
 "use strict";
 /* ════════════════ 雲端後端 ════════════════ */
-const BACKEND_URL = "https://script.google.com/macros/s/AKfycbwUbLdImMWtLqQNzb-OY0lUyQLIl1VgisR58JH_-5B9C9mxLUO5preyXp23a2JL_7v9/exec";
+const BACKEND_URL = "https://script.google.com/macros/s/AKfycbxLposJkwzb_EhJe5H3fhjuLgpEbwVMbiMsgEpIALeUOWU4SRR3YYYAMMG9eGESUJqmKg/exec";
 const PW_KEY = "baoyan_erp_pw";
 let PW = localStorage.getItem(PW_KEY) || "";
 
 /* 財產管理系統整合：ASSET_API 只是連不上雲端設定時的保底值，
    登入成功後一律以後端「設定」表的 asset_url 為準（見 cloudLoad） */
-let ASSET_API = "https://script.google.com/macros/s/AKfycbzbwFPLew8gGclQyD0yxALcVXsJ3AQGpEh6ZakTBT6Ciic7dM8_QGl0qxa-7qdlABO4/exec";
+let ASSET_API = "https://script.google.com/macros/s/AKfycbxBH5YGLoSRodmXlwu6O91C1TzMvK9HvUhUQsbRSYZvPjbEt2hUe7wHHfs6HiEJLeux/exec";
 const ASSET_SITE = "https://twnyda07.github.io/baoyan-assets/";
 const ASSET_CATS = ["法器","音響設備","電器","家具","寢具","廚房用品","清潔用品","文具用品","書籍經典","其他"];
 let ASSET_PW = "";
